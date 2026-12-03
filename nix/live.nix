@@ -1,6 +1,6 @@
 # The scoot live system: a graphical NixOS installer ISO that boots
-# straight into a scoot session (full desktop profile, ginger-night
-# look) with autologin (live media only: standard for installer ISOs;
+# straight into a scoot session (full desktop profile, afterglow
+# look, scoot's default) with autologin (live media only: standard for installer ISOs;
 # the installed system never autologins, it gets ReGreet).
 #
 # The live nixos user is managed by home-manager (see flake.nix: the
@@ -51,121 +51,50 @@ let
     fi
   '';
 
-  # The live bar: the ginger-night example layout
-  # (docs/examples/ginger-night/bar.toml in the pinned scoot) plus the
-  # live-only Welcome button, so the live session wears the look's
-  # floating rounded bar with its icons and launcher buttons instead
-  # of a hand-rolled minimal one. Values are the example's verbatim
-  # (icons are Nerd Font PUA glyphs, via JSON: Nix strings have no \U
-  # escape); the bar's face is the desktop profile's own UI face
-  # (DroidSansM Nerd Font Propo: DejaVu Sans has no Nerd glyphs, so a
-  # DejaVu face left every module icon a tofu box). Shared by the
-  # system bar and the live user's home-manager half below, so
-  # whichever unit the session starts draws the same layout; the home
-  # unit stays off so exactly one daemon runs (the installed target
-  # mirrors this pattern in nix/target-machine.nix).
+  # The live bar: the afterglow example layout
+  # (docs/examples/afterglow/bar.toml in the pinned scoot, read from
+  # the scoot tree, like the installed target's) plus the live-only
+  # buttons: Welcome on the left, and a terminal, a browser and the
+  # power popup on the right, so a first-time user on live media can
+  # reach all three with the mouse alone. Colors and the rest of the
+  # look's style arrive at runtime as the look layer under this file.
+  # The bar's face is the DroidSansM Nerd Font Propo file: the module
+  # icons are Nerd glyphs and DejaVu Sans (the bar module's fallback
+  # face) has none, so a DejaVu face left every icon a tofu box.
+  # Shared by the system bar and the live user's home-manager half
+  # below, so whichever unit the session starts draws the same layout;
+  # the home unit stays off so exactly one daemon runs (the installed
+  # target mirrors this pattern in nix/target-machine.nix).
   liveBar =
     let
       font = "${pkgs.nerd-fonts.droid-sans-mono}/share/fonts/opentype/NerdFonts/DroidSansM/DroidSansMNerdFontPropo-Regular.otf";
-      execScripts = pkgs.runCommand "scootbar-exec-scripts" { } ''
-        mkdir -p $out/bin
-        cp ${scoot.outPath}/docs/examples/ginger-night/load.sh $out/bin/load.sh
-        cp ${scoot.outPath}/docs/examples/ginger-night/cpu.sh $out/bin/cpu.sh
-        chmod +x $out/bin/*
-      '';
+      example = builtins.fromTOML (
+        builtins.readFile (scoot.outPath + "/docs/examples/afterglow/bar.toml")
+      );
       glyph = pair: builtins.fromJSON ("\"" + pair + "\"");
     in
-    {
-      left = [
-        "workspaces"
-        "window-title"
-        "welcome"
-      ];
-      center = [ "clock" ];
-      right = [
-        "load"
-        "cpu"
-        "network"
-        "volume"
-        "battery"
-        "terminal"
-        "browser"
-        "power"
-      ];
-      bar = {
+    example
+    // {
+      left = example.left ++ [ "welcome" ];
+      right =
+        [
+          "terminal"
+          "browser"
+        ]
+        ++ example.right
+        ++ lib.optional (!(builtins.elem "power" example.right)) "power";
+      bar = (example.bar or { }) // {
         inherit font;
-        height = 38;
-        margin = "10,14";
-        radius = 14;
-        opacity = 0.82;
-        font-size = 13;
-        padding = 10;
-        spacing = 8;
-        separator = 1;
-      };
-      colors = {
-        background = "#0E0E0E";
-        foreground = "#F5EAD6";
-        accent = "#E57F29";
-        hover = "#FFB14B";
-        dim = "#8F7A63";
-        urgent = "#E05A4E";
-      };
-      workspaces = {
-        pill-shape = "circle";
-        pill-inset = 7;
-        item-gap = 3;
-        margin = 8;
-        disc = true;
-        inactive-color = "#8F7A63";
-      };
-      window-title = {
-        icon = glyph "\\udb82\\udcc6";
-        show-app-id = false;
-        max-width = 360;
-      };
-      clock = {
-        format = "%-I:%M %P";
-        icon = glyph "\\udb80\\udd50";
-      };
-      exec.load = {
-        command = [ "${execScripts}/bin/load.sh" ];
-        icon = glyph "\\udb81\\ude1a";
-      };
-      exec.cpu = {
-        command = [ "${execScripts}/bin/cpu.sh" ];
-        icon = glyph "\\udb83\\udee0";
-      };
-      network = {
-        icon-wifi = map glyph [
-          "\\udb82\\udd1f"
-          "\\udb82\\udd22"
-          "\\udb82\\udd25"
-          "\\udb82\\udd28"
-        ];
-        icon-ethernet = glyph "\\udb80\\ude00";
-        show-text = false;
-      };
-      battery = {
-        icon = map glyph [
-          "\\udb80\\udc8e"
-          "\\udb80\\udc7b"
-          "\\udb80\\udc7e"
-          "\\udb80\\udc81"
-          "\\udb80\\udc79"
-        ];
-        icon-charging = glyph "\\udb80\\udc84";
-        icon-full = glyph "\\udb80\\udc79";
       };
       button.terminal = {
-        icon = glyph "\\udb80\\udd8d";
+        icon = glyph "\\udb80\\udd8d"; # U+F018D
         on-click.exec = [
           "foot"
           "--font=FiraCode Nerd Font:size=10"
         ];
       };
       button.browser = {
-        icon = glyph "\\udb80\\udeaf";
+        icon = glyph "\\udb80\\udeaf"; # U+F02AF
         on-click.exec = [ "firefox" ];
       };
       button.welcome = {
@@ -178,8 +107,8 @@ let
           ];
         };
       };
-      power = {
-        icon = glyph "\\udb81\\udc25";
+      power = (example.power or { }) // {
+        icon = glyph "\\udb81\\udc25"; # U+F0425
         on-click = "popup";
       };
     };
@@ -265,16 +194,16 @@ in
       "flakes"
     ];
 
-    # The full desktop profile with the ginger-night look, the session
-    # entry and the bar (the profile themes it through programs.scootbar
-    # when that module is imported, which it is here: the bar's face
-    # is the look's DroidSansM Nerd Font Propo, not DejaVu, so the
-    # module icons render instead of tofu).
+    # The full desktop profile with the afterglow look (scoot's
+    # default), the session entry and the bar (liveBar above: the
+    # look's example layout plus the live-only buttons, with the
+    # DroidSansM Nerd Font Propo face so the module icons render
+    # instead of tofu).
     programs.scoot = {
       enable = true;
       package = scootPkgs.scoot;
       desktop.enable = true;
-      look = "ginger-night";
+      look = "afterglow";
       session.enable = true;
       # The installed system keeps the profile's idle policy (dim, lock,
       # screens off: a laptop that never locks is not daily-drivable),
@@ -310,7 +239,7 @@ in
     home-manager.users.nixos.programs.scoot = {
       enable = true;
       desktop.enable = true;
-      look = "ginger-night";
+      look = "afterglow";
       settings.autostart.commands = liveAutostart;
       desktop.idle.enable = false;
       desktop.idle.lock.enable = false;

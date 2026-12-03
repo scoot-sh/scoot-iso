@@ -8,11 +8,12 @@ gets the scoot desktop profile with the ReGreet login screen.
 > never hand captures):
 >
 > ![The live session: the welcome window, with the scoot cat over the headline](docs/screenshots/live-session.png)
-> ![The installed desktop after a real ReGreet login: the moonrise wallpaper and bar layout, with icons](docs/screenshots/installed-desktop.png)
+> ![The installed desktop after a real ReGreet login, captured before scoot v0.8.0: the moonrise wallpaper and bar layout, with icons](docs/screenshots/installed-desktop.png)
 >
-> The live session opens the welcome window; the installed bar wears
-> each look's own example layout (workspaces and window title left,
-> clock center, system modules with their icons right).
+> These were captured before scoot v0.8.0 retired moonrise and
+> ginger-night; the ISO now boots and installs the afterglow look. The
+> live session opens the welcome window; the installed bar wears each
+> look's own example layout.
 
 ## Two ISOs
 
@@ -93,7 +94,7 @@ took 29 minutes in run 40793122078, and the runner's used disk went from 40 GB t
 What the extra store paths buy:
 
 - The reference system (user and host `scoot`, UTC, `en_US.UTF-8`,
-  moonrise, the home-folder layout, the QEMU test's virtio hardware)
+  afterglow, the home-folder layout, the QEMU test's virtio hardware)
   installs with no network at all. That is what `scripts/qemu-test.sh
   --mode offline` drives.
 - Every other install, which is every install on real hardware (see
@@ -117,8 +118,10 @@ Boot the stick in UEFI mode.
 
 - A scoot session straight after boot (no login prompt): full desktop
   profile (`programs.scoot.desktop.enable = true`) with the
-  **ginger-night** look, its cat-peeking wallpaper, the scootbar status bar
-  (the look's example layout, themed by the look), and Firefox.
+  **afterglow** look (scoot's default: a lavender-coral-amber gradient
+  wallpaper, dark cards, a coral accent), the scootbar status bar (the
+  look's example layout, themed by the look, plus live-only Welcome,
+  terminal, browser and power buttons), and Firefox.
 - A welcome window on first login: what scoot is, the essential keys,
   Install/Try pointers and doc links, in scoot.sh's own style (the
   scoot cat on black, ginger links). On the live session it reopens
@@ -129,9 +132,10 @@ Boot the stick in UEFI mode.
   work.) The installed system does not ship the page or the
   button — after installing, the same guides live at
   <https://www.scoot.sh/>.
-- Calamares, with four **scoot** entries in the Desktop list (one per
-  look: moonrise, music-desk, radial-burst, vinyl-sunset),
-  **scoot (moonrise)** selected by default.
+- Calamares, with eight **scoot** entries in the Desktop list, one per
+  look the pinned scoot ships (afterglow, hearth, linen, nocturne,
+  sumi, frostline, graphite, matte-ink), **scoot (afterglow)**
+  selected by default.
 - Autologin here is live-media-only (standard for installer ISOs). The
   installed system never autologins. The live session also never locks
   or blanks the screen (the profile's idle policy is switched back off
@@ -197,11 +201,11 @@ in this repo), then builds the first system from it with
   (`nixosModules.home-manager`), enables the desktop profile with the
   chosen look, the session entry, the ReGreet greeter
   (`programs.scoot.greeter`: greetd running ReGreet under cage,
-  wearing the chosen look too — its wallpaper behind a dark GTK theme
-  with an accent Login button, except the light music-desk look which
-  gets the light theme), the scootbar (each look's own example bar
-  layout: workspaces and window title left, clock center, system
-  modules and launcher buttons right), `programs.nh` pointed at the
+  wearing the chosen look too: scoot themes it from the look, with the
+  look's wallpaper behind the login card, its colors and accent Login
+  button, and a dark GTK theme, or the light one for linen), the
+  scootbar (the look's own example bar layout from the pinned scoot,
+  with a Nerd Font face for its icons), `programs.nh` pointed at the
   flake itself, and the scoot
   Cachix substituter (so the install pulls binaries instead of
   compiling), plus the per-user desktop profile for the account created
@@ -224,7 +228,7 @@ page (a second packagechooser page carried by the same patch):
 
 ```nix
 # ~/nixos-config/configuration.nix, after installing:
-programs.scoot.look = "music-desk";
+programs.scoot.look = "linen";
 # ... and the home-manager user half in the same file, then:
 # nh os switch
 ```
@@ -242,47 +246,41 @@ dropping scoot.
 
 ## How to pick another look
 
-The live session wears `ginger-night` (scoot's default look, matching
-the site and try-scoot); the installer defaults to `moonrise`. The other looks
-shipped by the pinned scoot are `music-desk` (light),
-`radial-burst` (dark) and `vinyl-sunset` (warm dark, no wallpaper image
-ships for it: its illustration's license forbids passing it on
-standalone, so the session shows its flat background color). In the
-Calamares Desktop list each look is its own **scoot** entry, so the
-choice happens at install time; moonrise is pre-selected.
+The live session and the installer default both wear `afterglow`,
+scoot's default look. The installer offers every look the pinned scoot
+ships: `afterglow`, `hearth`, `linen` (the one light look), `nocturne`,
+`sumi`, `frostline`, `graphite` and `matte-ink`, each with its own
+wallpaper. In the Calamares Desktop list each look is its own
+**scoot** entry, so the choice happens at install time; afterglow is
+pre-selected.
 
 On an installed system, set the look in both halves and rebuild:
 
 ```nix
 # /etc/nixos/configuration.nix (system half):
-programs.scoot.look = "music-desk";
+programs.scoot.look = "linen";
 # ... and the home-manager user half in the same file:
-home-manager.users."<you>".programs.scoot.look = "music-desk";
+home-manager.users."<you>".programs.scoot.look = "linen";
 # then:
 nixos-rebuild switch --flake /etc/nixos#scoot
 ```
 
+The bar layout and the login screen follow the look on the next
+rebuild. A look name scoot v0.8.0 retired (moonrise, ginger-night,
+music-desk, radial-burst, vinyl-sunset) evaluates to its replacement
+with a warning naming it; set the new name to silence it.
+
 To build an ISO whose live session wears another look, change
-`nix/live.nix` in two places: `programs.scoot.look` (the system
-half and the live user's home-manager half), and the live bar layout
-(`liveBar`: bar colors plus the workspaces inactive color), which repeats
-the look's values by hand. The welcome page names the look in two places
-(the "wears" line and the footer).
+`programs.scoot.look` in `nix/live.nix` (the system half and the live
+user's home-manager half) and the example path `liveBar` reads. The
+welcome page names the look in two places (the "wears" line and the
+footer).
 
 ## Wallpaper credit
 
-The moonrise wallpaper (`docs/assets/wallpapers/moonrise.png` in the
-pinned scoot, shown by the installed default and its
-login screen) is &ldquo;Silhouetted trees under moon and
-stars&rdquo; by saatvik 5554
-([@saatvik_reddy_suravaram](https://unsplash.com/@saatvik_reddy_suravaram)),
-published on Unsplash
-([illustration page](https://unsplash.com/illustrations/silhouetted-trees-under-moon-and-stars-jwBJOj6gakI)).
-It is free to use under the [Unsplash License](https://unsplash.com/license),
-which allows downloading, copying, modifying and distributing it,
-including commercially and without attribution. It is not part of scoot's
-MIT-licensed code and stays under the Unsplash License wherever scoot-iso
-is redistributed; see scoot's `NOTICE`.
+The looks' wallpapers (`looks/*/wallpaper.webp` in the pinned scoot)
+are drawn by scoot's design lab and ship under scoot's MIT license; see
+scoot's `NOTICE`.
 
 ## ISO size
 
@@ -362,7 +360,7 @@ install a machine. `--mode` picks what it proves:
 
 The offline install works only because it installs one fixed
 **canonical** system: user and host `scoot`,
-UTC, `en_US.UTF-8`, moonrise, the home-folder layout, and the static
+UTC, `en_US.UTF-8`, afterglow, the home-folder layout, and the static
 QEMU hardware in `iso/target/hardware-configuration.nix` (a virtio
 disk at `/dev/vda`, no UUIDs). The reference target
 `nix/target-machine.nix` describes that same system, its toplevel
