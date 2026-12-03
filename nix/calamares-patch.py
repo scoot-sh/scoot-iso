@@ -89,8 +89,8 @@ HM_USER_STANZA = """\
     desktop.theme.targets.editor.nvim.enable = true;
   };
   home-manager.users."@@username@@".programs.scootbar.enable = true;
-  # The installed bar draws the look's example layout (scootBarLayouts
-  # in configuration.nix, selected by the installed look, the
+  # The installed bar draws the look's example layout (scootBarLayout
+  # in configuration.nix, applied to the installed look, the
   # same expression the system half uses), whichever unit the session
   # starts: without this, the home unit's empty config shadows the
   # system unit (same unit name, home wins) and the installed desktop
@@ -98,7 +98,7 @@ HM_USER_STANZA = """\
   # stays off, so exactly one daemon runs: the system one, whose
   # config names /etc/scootbar/bar.toml explicitly.
   home-manager.users."@@username@@".programs.scootbar.settings =
-    scootBarLayouts.${config.programs.scoot.look} or scootBarLayouts.moonrise;
+    scootBarLayout config.programs.scoot.look;
   home-manager.users."@@username@@".programs.scootbar.systemd.enable = false;
   home-manager.users."@@username@@".home.stateVersion = "25.11";
 """
@@ -124,16 +124,21 @@ TIMEZONE_LINE = '  time.timeZone = "@@timezone@@";\n'
 LOCALE_LINE = '  i18n.defaultLocale = "@@LANG@@";\n'
 
 # Calamares Desktop-page entries this patch owns (ids), each naming the
-# scoot look the installed system gets. moonrise is the default: its
-# wallpaper ships in the pinned scoot under the Unsplash License, so the
-# session shows a real illustration instead of a flat color.
+# scoot look the installed system gets: exactly the looks the pinned
+# scoot ships (its looks/ directory; tests/render_check.py compares
+# this list against that tree). afterglow is the default, as it is
+# scoot's own.
 SCOOT_LOOKS = {
-    "scoot-moonrise": "moonrise",
-    "scoot-music-desk": "music-desk",
-    "scoot-radial-burst": "radial-burst",
-    "scoot-vinyl-sunset": "vinyl-sunset",
+    "scoot-afterglow": "afterglow",
+    "scoot-hearth": "hearth",
+    "scoot-linen": "linen",
+    "scoot-nocturne": "nocturne",
+    "scoot-sumi": "sumi",
+    "scoot-frostline": "frostline",
+    "scoot-graphite": "graphite",
+    "scoot-matte-ink": "matte-ink",
 }
-SCOOT_DEFAULT = "scoot-moonrise"
+SCOOT_DEFAULT = "scoot-afterglow"
 
 # Second installer page: where the generated flake lives. A second
 # packagechooser instance (packagechooser@scoot-location) is the
@@ -240,7 +245,7 @@ def main() -> None:
     if '"type": "path"' in lock_text or "@@" in lock_text:
         raise SystemExit("target flake.lock must not contain path: overrides or placeholders")
 
-    # 1. The desktop list: the four scoot looks first, moonrise default
+    # 1. The desktop list: the eight scoot looks first, afterglow default
     # selected. One entry per look (packagechooser is single-select, so
     # the look rides the desktop id: scoot-<look>).
     chooser = replace_once(chooser, "default: gnome", f"default: {SCOOT_DEFAULT}", "chooser default")

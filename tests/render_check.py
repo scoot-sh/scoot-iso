@@ -10,7 +10,7 @@ the flake.lock bytes, the git repo with its first commit, ownership, and
 the /etc/nixos symlink (home) or real dir (system).
 
 Then the canonical check: render the exact config scripts/qemu-test.sh
-installs (scoot-moonrise, home folder, user scoot, host scoot, UTC,
+installs (scoot-afterglow, home folder, user scoot, host scoot, UTC,
 en_US.UTF-8, 25.11, static QEMU hardware) and assert it evaluates to the
 same toplevel as nix/target-machine.nix (drvPath match). The ISO ships
 that toplevel in isoImage.storeContents, and the offline install
@@ -89,19 +89,19 @@ class FakeCal:
 
 CASES = [
     # (desktop id, location id, variables, expected layout, expected look, expected nh.flake, user stanza?)
-    ("scoot-moonrise", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
-     "home", "moonrise", "/home/u/nixos-config", True),
-    ("scoot-vinyl-sunset", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
-     "home", "vinyl-sunset", "/home/u/nixos-config", True),
-    ("scoot-music-desk", "system", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
-     "system", "music-desk", "/etc/nixos", True),
-    ("scoot-radial-burst", "system", {"hostname": "nixos", "nixosversion": "25.11"},
-     "system", "radial-burst", "/etc/nixos", False),
+    ("scoot-afterglow", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
+     "home", "afterglow", "/home/u/nixos-config", True),
+    ("scoot-matte-ink", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
+     "home", "matte-ink", "/home/u/nixos-config", True),
+    ("scoot-linen", "system", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
+     "system", "linen", "/etc/nixos", True),
+    ("scoot-hearth", "system", {"hostname": "nixos", "nixosversion": "25.11"},
+     "system", "hearth", "/etc/nixos", False),
     # Fallbacks: home without a user, and an unknown location, both land system-wide.
-    ("scoot-moonrise", "home", {"hostname": "nixos", "nixosversion": "25.11"},
-     "system", "moonrise", "/etc/nixos", False),
-    ("scoot-moonrise", "bogus", {"hostname": "t", "username": "u", "fullname": "U T", "nixosversion": "25.11"},
-     "home", "moonrise", "/home/u/nixos-config", True),
+    ("scoot-afterglow", "home", {"hostname": "nixos", "nixosversion": "25.11"},
+     "system", "afterglow", "/etc/nixos", False),
+    ("scoot-afterglow", "bogus", {"hostname": "t", "username": "u", "fullname": "U T", "nixosversion": "25.11"},
+     "home", "afterglow", "/home/u/nixos-config", True),
 ]
 
 failures = []
@@ -146,14 +146,11 @@ for choice, loc, variables, layout, look, nh_flake, want_user in CASES:
           f"{tag}: user stanza wrong")
     check(open(os.path.join(flakedir, "flake.lock")).read() == open(os.path.join(target_dir, "flake.lock")).read(),
           f"{tag}: flake.lock bytes differ from the shipped lock")
-    # Themed greeter template: every render carries the per-look
-    # wallpaper map, the dark/light ReGreet theme switch and the Login
-    # accent CSS (values are asserted by evaluation below).
-    check("programs.scoot.greeter.background" in config, f"{tag}: greeter background missing")
-    check("greeterWallpapers" in config, f"{tag}: per-look wallpaper map missing")
+    # Themed greeter template: every render carries the GTK theme
+    # switch on the look's polarity (scoot's own greeter wiring does
+    # the rest; values are asserted by evaluation below).
     check("services.displayManager.regreet" in config, f"{tag}: ReGreet theme block missing")
-    check("Adwaita-dark" in config and "application_prefer_dark_theme" in config, f"{tag}: dark GTK theme missing")
-    check("suggested-action" in config, f"{tag}: Login accent CSS missing")
+    check("Adwaita-dark" in config and "lookManifest" in config, f"{tag}: polarity GTK theme missing")
     if layout == "home":
         check(os.path.islink(root + "/etc/nixos"), f"{tag}: /etc/nixos is not a symlink")
         if CAN_CHOWN:
@@ -179,58 +176,125 @@ if failures:
     sys.exit(1)
 print("render-check OK")
 
-# --- greeter looks check: every look evaluates to its theme --------
-# Re-exec the writer once per look and read back the evaluated greeter
-# values (wallpaper, GTK theme, dark signal, background fit, accent
-# CSS) with one nix eval each: the installed login screen must wear
-# all four looks, and a typo'd wallpaper name only fails here.
+# --- the installer offers exactly the pinned scoot's shipped looks -----
+# The look list, and every per-look expectation below, comes from the
+# scoot tree the target flake pins (looks/<name>/look.toml and
+# docs/examples/<name>/), never from a copy in this repo: a scoot bump
+# that adds, retires or restyles a look fails here, in seconds.
 import json as _json
 
-LOOK_IDS = {
-    "scoot-moonrise": ("moonrise", "moonrise.png", "Adwaita-dark", True, "#FFA45C"),
-    "scoot-music-desk": ("music-desk", "music-desk.png", "Adwaita", False, "#3D579A"),
-    "scoot-radial-burst": ("radial-burst", "radial-burst.png", "Adwaita-dark", True, "#31a9e5"),
-    "scoot-vinyl-sunset": ("vinyl-sunset", None, "Adwaita-dark", True, "#E59560"),
-}
-for _choice, (_look, _wall, _theme, _dark, _accent) in LOOK_IDS.items():
-    _root = f"/tmp/render-check-greeter-{_look}"
-    shutil.rmtree(_root, ignore_errors=True)
-    os.makedirs(_root + "/etc/nixos", exist_ok=True)
-    open(_root + "/etc/nixos/configuration.nix", "w").write("# classic boilerplate\n")
-    open(_root + "/etc/nixos/hardware-configuration.nix", "w").write("{ }\n")
-    _vars = {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC",
-             "LANG": "en_US.UTF-8", "nixosversion": "25.11"}
-    _g = {"gs": FakeGS(_choice, "home"), "libcalamares": FakeCal(),
-          "root_mount_point": _root, "variables": dict(_vars),
-          "os": os, "re": re, "subprocess": FakeSubprocess}
+_lock = _json.load(open(os.path.join(target_dir, "flake.lock")))
+_scoot_locked = _lock["nodes"]["scoot"]["locked"]
+_scoot_ref = (f'github:{_scoot_locked["owner"]}/{_scoot_locked["repo"]}/{_scoot_locked["rev"]}'
+              f'?narHash={_scoot_locked["narHash"]}')
+_SCOOT_EXPR = 'builtins.getFlake "' + _scoot_ref + '"'
+SHIPPED = _json.loads(subprocess.check_output(
+    ["nix", "eval", "--impure", "--json", "--expr",
+     'let s = ' + _SCOOT_EXPR + '; d = builtins.readDir (s + "/looks"); in '
+     'builtins.filter (n: d.${n} == "directory" && builtins.pathExists (s + "/looks/${n}/look.toml")) '
+     '(builtins.attrNames d)'],
+    stderr=subprocess.DEVNULL).decode())
+import ast as _ast
+
+_looks_m = re.search(r"scoot_looks = (\{[^}]*\})", src)
+check(_looks_m is not None, "generated main.py lost its scoot_looks table")
+_offered = sorted(_ast.literal_eval(_looks_m.group(1)).values()) if _looks_m else []
+check(_offered == sorted(SHIPPED), f"installer looks {_offered} != the pinned scoot's shipped looks {sorted(SHIPPED)}")
+check("afterglow" in SHIPPED, "the pinned scoot no longer ships afterglow (the installer and live default)")
+if failures:
+    print(f"catalog-check FAILED ({len(failures)} problems)")
+    sys.exit(1)
+print(f"catalog-check OK: {', '.join(sorted(SHIPPED))}")
+
+
+def _render_look(look, kind):
+    """Run the writer for scoot-<look> in the home folder; return the flake dir."""
+    root = f"/tmp/render-check-{kind}-{look}"
+    shutil.rmtree(root, ignore_errors=True)
+    os.makedirs(root + "/etc/nixos", exist_ok=True)
+    open(root + "/etc/nixos/configuration.nix", "w").write("# classic boilerplate\n")
+    open(root + "/etc/nixos/hardware-configuration.nix", "w").write("{ }\n")
+    variables = {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC",
+                 "LANG": "en_US.UTF-8", "nixosversion": "25.11"}
+    g = {"gs": FakeGS("scoot-" + look, "home"), "libcalamares": FakeCal(),
+         "root_mount_point": root, "variables": dict(variables),
+         "os": os, "re": re, "subprocess": FakeSubprocess}
     warnings.clear()
-    exec(branch, _g)  # noqa: S102 (test harness for generated installer code)
-    _flakedir = _root + "/home/u/nixos-config"
+    exec(branch, g)  # noqa: S102 (test harness for generated installer code)
+    flakedir = root + "/home/u/nixos-config"
     shutil.copyfile(os.path.join(target_dir, "hardware-configuration.nix"),
-                    os.path.join(_flakedir, "hardware-configuration.nix"))
+                    os.path.join(flakedir, "hardware-configuration.nix"))
+    return root, flakedir
+
+
+def _leaves(table, path=()):
+    """Every (key path, value) leaf of a TOML table; lists are leaves."""
+    for key, val in table.items():
+        if isinstance(val, dict):
+            yield from _leaves(val, path + (key,))
+        else:
+            yield path + (key,), val
+
+
+def _eval(expr):
+    """nix eval --json; the evaluation's stderr (warnings) rides along."""
+    proc = subprocess.run(["nix", "eval", "--impure", "--json", "--expr", expr],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        print(proc.stderr.decode()[-4000:])
+        raise SystemExit(f"nix eval failed ({proc.returncode})")
+    return _json.loads(proc.stdout.decode()), proc.stderr.decode()
+
+
+# --- greeter looks check: every look evaluates to its theme --------
+# Re-exec the writer once per look and read back the evaluated greeter
+# values (backdrop, GTK theme, dark signal, background fit, CSS) beside
+# the same look's manifest and ReGreet sheet from the pinned scoot, with
+# one nix eval each: the installed login screen must wear every look.
+for _look in sorted(SHIPPED):
+    _root, _flakedir = _render_look(_look, "greeter")
     _expr = (
         'let f = builtins.getFlake "path:' + _flakedir + '"; '
-        'c = f.nixosConfigurations.scoot.config; in { '
-        'bg = c.programs.scoot.greeter.background; '
-        'theme = c.services.displayManager.regreet.theme.name; '
-        'dark = c.services.displayManager.regreet.settings.GTK.application_prefer_dark_theme; '
-        'fit = c.services.displayManager.regreet.settings.background.fit; '
-        'css = c.services.displayManager.regreet.extraCss; }'
+        's = f.inputs.scoot.outPath; '
+        'c = f.nixosConfigurations.scoot.config; '
+        'r = c.services.displayManager.regreet; '
+        'm = builtins.fromTOML (builtins.readFile (s + "/looks/' + _look + '/look.toml")); '
+        'css = r.extraCss; '
+        'cssText = if builtins.isPath css || builtins.substring 0 11 (toString css) == "/nix/store/" '
+        'then builtins.readFile css else css; in { '
+        'look = c.programs.scoot.look; '
+        'greeterLook = c.programs.scoot.greeter.look; '
+        'bg = if c.programs.scoot.greeter.background == null then null else toString c.programs.scoot.greeter.background; '
+        'bgPath = r.settings.background.path or null; '
+        'theme = r.theme.name; '
+        'dark = r.settings.GTK.application_prefer_dark_theme; '
+        'fit = r.settings.background.fit; '
+        'css = cssText; '
+        'wantCss = builtins.readFile (s + "/docs/examples/' + _look + '/regreet.css"); '
+        'polarity = m.polarity; accent = m.palette.accent; '
+        'image = m.wallpaper.image or null; }'
     )
-    _got = _json.loads(subprocess.check_output(
-        ["nix", "eval", "--impure", "--json", "--expr", _expr],
-        stderr=subprocess.DEVNULL).decode())
-    if _wall is None:
-        check(_got["bg"] is None, f"greeter/{_look}: background should be null (no wallpaper ships), got {_got['bg']}")
+    _got, _stderr = _eval(_expr)
+    _dark = _got["polarity"] == "dark"
+    _theme = "Adwaita-dark" if _dark else "Adwaita"
+    check("retired" not in _stderr, f"greeter/{_look}: evaluation warns about a retired look: {_stderr.strip()[-300:]}")
+    check(_got["look"] == _look and _got["greeterLook"] == _look,
+          f"greeter/{_look}: look {_got['look']} / greeter look {_got['greeterLook']} != {_look}")
+    if _got["image"] is None:
+        check(_got["bg"] is None, f"greeter/{_look}: background should be null (the look ships no wallpaper), got {_got['bg']}")
     else:
-        check(_got["bg"] is not None and _got["bg"].endswith(_wall),
-              f"greeter/{_look}: background {_got['bg']} is not the {_wall} wallpaper")
+        # scoot converts the look's WebP wallpaper to a PNG ReGreet can
+        # decode (scoot-greeter-<look>.png), and ReGreet reads that path.
+        check(_got["bg"] is not None and _got["bg"].endswith(f"scoot-greeter-{_look}.png"),
+              f"greeter/{_look}: background {_got['bg']} is not the {_look} wallpaper (scoot-greeter-{_look}.png)")
+        check(_got["bgPath"] == _got["bg"], f"greeter/{_look}: ReGreet background.path {_got['bgPath']} != {_got['bg']}")
     check(_got["theme"] == _theme, f"greeter/{_look}: theme {_got['theme']} != {_theme}")
-    check(_got["dark"] is _dark, f"greeter/{_look}: dark signal {_got['dark']} != {_dark}")
+    check(_got["dark"] is _dark, f"greeter/{_look}: dark signal {_got['dark']} != {_dark} ({_got['polarity']} look)")
     check(_got["fit"] == "Cover", f"greeter/{_look}: background fit {_got['fit']} != Cover")
-    check(_accent in _got["css"], f"greeter/{_look}: accent {_accent} missing from extraCss")
+    check(_got["css"] == _got["wantCss"], f"greeter/{_look}: extraCss is not the look's own regreet.css")
+    check(_got["accent"].lower() in _got["css"].lower(), f"greeter/{_look}: accent {_got['accent']} missing from extraCss")
     if not [f for f in failures if f.startswith(f"greeter/{_look}")]:
-        print(f"greeter OK: {_look} (bg={_got['bg']}, theme={_theme})")
+        print(f"greeter OK: {_look} (bg={_got['bg']}, theme={_theme}, accent={_got['accent']})")
     shutil.rmtree(_root, ignore_errors=True)
 
 if failures:
@@ -239,54 +303,41 @@ if failures:
 print("greeter-check OK")
 
 # --- bar looks check: every look renders its example layout ----
-# Re-exec the writer once per look and read back the bar settings
-# leaves (layout lists, background, height) with one nix eval each:
-# the installed bar must wear all four example layouts, minus the
-# live-only Welcome button.
-STD_RIGHT = ["load", "cpu", "network", "volume", "battery", "terminal", "browser", "power"]
-BAR_IDS = {
-    "scoot-moonrise": ("moonrise", STD_RIGHT, "#2B3648", 38),
-    "scoot-music-desk": ("music-desk", STD_RIGHT, "#FCFBFB", 40),
-    "scoot-radial-burst": ("radial-burst", ["network", "volume", "brightness", "bluetooth", "battery", "power"], "#241721", 40),
-    "scoot-vinyl-sunset": ("vinyl-sunset", STD_RIGHT, "#271A1F", 38),
-}
-for _choice, (_look, _right, _bg, _height) in BAR_IDS.items():
-    _root = f"/tmp/render-check-bar-{_look}"
-    shutil.rmtree(_root, ignore_errors=True)
-    os.makedirs(_root + "/etc/nixos", exist_ok=True)
-    open(_root + "/etc/nixos/configuration.nix", "w").write("# classic boilerplate\n")
-    open(_root + "/etc/nixos/hardware-configuration.nix", "w").write("{ }\n")
-    _vars = {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC",
-             "LANG": "en_US.UTF-8", "nixosversion": "25.11"}
-    _g = {"gs": FakeGS(_choice, "home"), "libcalamares": FakeCal(),
-          "root_mount_point": _root, "variables": dict(_vars),
-          "os": os, "re": re, "subprocess": FakeSubprocess}
-    warnings.clear()
-    exec(branch, _g)  # noqa: S102 (test harness for generated installer code)
-    _flakedir = _root + "/home/u/nixos-config"
-    shutil.copyfile(os.path.join(target_dir, "hardware-configuration.nix"),
-                    os.path.join(_flakedir, "hardware-configuration.nix"))
+# Re-exec the writer once per look and compare the evaluated bar
+# settings (both halves) with the look's example bar.toml from the
+# pinned scoot: the installed bar must wear every example layout
+# verbatim plus the Nerd bar face, minus the live-only Welcome button,
+# and pin no colors (the
+# look layer brings those at runtime; a pinned palette would win over
+# it per key).
+for _look in sorted(SHIPPED):
+    _root, _flakedir = _render_look(_look, "bar")
     _expr = (
         'let f = builtins.getFlake "path:' + _flakedir + '"; '
-        's = f.nixosConfigurations.scoot.config.programs.scootbar.settings; in { '
-        'left = s.left; center = s.center; right = s.right; '
-        'bg = s.colors.background; height = s.bar.height; }'
+        's = f.inputs.scoot.outPath; '
+        'got = f.nixosConfigurations.scoot.config.programs.scootbar.settings; '
+        'hm = f.nixosConfigurations.scoot.config.home-manager.users.u.programs.scootbar.settings; in { '
+        'inherit got hm; '
+        'want = builtins.fromTOML (builtins.readFile (s + "/docs/examples/' + _look + '/bar.toml")); }'
     )
-    _got = _json.loads(subprocess.check_output(
-        ["nix", "eval", "--impure", "--json", "--expr", _expr],
-        stderr=subprocess.DEVNULL).decode())
-    check(_got["left"] == ["workspaces", "window-title"],
-          f"bar/{_look}: left {_got['left']} is not the example layout")
-    check(_got["center"] == ["clock"],
-          f"bar/{_look}: center {_got['center']} is not the example layout")
-    check(_got["right"] == _right,
-          f"bar/{_look}: right {_got['right']} is not the example layout")
-    check(_got["bg"] == _bg,
-          f"bar/{_look}: background {_got['bg']} != {_bg}")
-    check(_got["height"] == _height,
-          f"bar/{_look}: height {_got['height']} != {_height}")
+    _got, _stderr = _eval(_expr)
+    _want = _got["want"]
+    for _half, _settings in (("system", _got["got"]), ("home", _got["hm"])):
+        _font = _settings.get("bar", {}).get("font", "")
+        check(_font.endswith("DroidSansMNerdFontPropo-Regular.otf"),
+              f"bar/{_look}: {_half} bar face {_font!r} is not the Nerd Propo file")
+        # Every key the example sets lands verbatim (scoot's own modules
+        # may add keys beside them, e.g. the notification push module).
+        for _path, _val in _leaves(_want):
+            _have = _settings
+            for _k in _path:
+                _have = _have.get(_k) if isinstance(_have, dict) else None
+            check(_have == _val, f"bar/{_look}: {_half} {'.'.join(_path)} {_have!r} != the example's {_val!r}")
+        check("colors" not in _settings, f"bar/{_look}: {_half} settings pin colors (they would win over the look layer)")
+        check("welcome" not in _json.dumps(_settings),
+              f"bar/{_look}: the live-only Welcome button leaked into the installed {_half} bar")
     if not [f for f in failures if f.startswith(f"bar/{_look}")]:
-        print(f"bar OK: {_look} (bg={_got['bg']}, height={_height})")
+        print(f"bar OK: {_look} (left={_want['left']}, right={_want['right']}, height={_want['bar'].get('height')})")
     shutil.rmtree(_root, ignore_errors=True)
 
 if failures:
@@ -310,7 +361,7 @@ shutil.rmtree(_autoroot, ignore_errors=True)
 os.makedirs(_autoroot + "/etc/nixos", exist_ok=True)
 open(_autoroot + "/etc/nixos/configuration.nix", "w").write("# classic boilerplate\n")
 open(_autoroot + "/etc/nixos/hardware-configuration.nix", "w").write("{ }\n")
-_g = {"gs": _AutoGS("scoot-moonrise", "home"), "libcalamares": FakeCal(),
+_g = {"gs": _AutoGS("scoot-afterglow", "home"), "libcalamares": FakeCal(),
       "root_mount_point": _autoroot,
       "variables": {"hostname": "t", "username": "u", "fullname": "U T", "nixosversion": "25.11"},
       "os": os, "re": re, "subprocess": FakeSubprocess}
@@ -345,7 +396,7 @@ shutil.rmtree(canon_root, ignore_errors=True)
 os.makedirs(canon_root + "/etc/nixos", exist_ok=True)
 open(canon_root + "/etc/nixos/configuration.nix", "w").write("# classic boilerplate\n")
 open(canon_root + "/etc/nixos/hardware-configuration.nix", "w").write("{ }\n")
-g = {"gs": FakeGS("scoot-moonrise", "home"), "libcalamares": FakeCal(),
+g = {"gs": FakeGS("scoot-afterglow", "home"), "libcalamares": FakeCal(),
      "root_mount_point": canon_root, "variables": dict(CANON_VARS),
      "os": os, "re": re, "subprocess": FakeSubprocess}
 warnings.clear()

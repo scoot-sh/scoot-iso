@@ -36,7 +36,7 @@
 #    all through the QEMU guest agent.
 #
 # The offline install exercises the CANONICAL config only (user scoot,
-# host scoot, UTC, en_US.UTF-8, 25.11, moonrise, home-folder layout,
+# host scoot, UTC, en_US.UTF-8, 25.11, afterglow, home-folder layout,
 # static QEMU hardware): it must match nix/target-machine.nix exactly,
 # whose toplevel rides the ISO in isoImage.storeContents. With
 # `substitute = false` any drift fails here loudly instead of phoning
@@ -461,7 +461,7 @@ PYEOF
 
 # Render the target files from the SHIPPED main.py's embedded templates
 # (extracted exactly as the patch wrote them, then substituted with the
-# writer's own semantics for the default choice: scoot-moonrise in the
+# writer's own semantics for the default choice: scoot-afterglow in the
 # home folder for the CANONICAL user), into /mnt/home/<user>/nixos-config
 # with /etc/nixos symlinked to it, committed to git and root-owned —
 # byte for byte what the GUI writes (the installer hands the tree to
@@ -474,7 +474,7 @@ PYEOF
 # phoning home.
 # Canonical identity (must match nix/target-machine.nix exactly or the
 # pre-copied closure below is a different system): user scoot,
-# fullname scoot, host scoot, UTC, en_US.UTF-8, 25.11, moonrise.
+# fullname scoot, host scoot, UTC, en_US.UTF-8, 25.11, afterglow.
 # Render the installer's files into /mnt (writer semantics for the
 # canonical identity), byte for byte what the GUI writes. $1 is the
 # hardware nix text (canonical file, or the tweak for phase 4).
@@ -500,13 +500,13 @@ def grab(name):
 flake = grab('scoot_flake_text').replace('@@SYSTEM@@', system)
 config = grab('scoot_config_text')
 lock = grab('scoot_lock_text')
-hm = grab('scoot_hm').replace('@@SCOOT_LOOK@@', 'moonrise')
+hm = grab('scoot_hm').replace('@@SCOOT_LOOK@@', 'afterglow')
 users = grab('scoot_users')
 scoot_vars = {'hostname': hostname, 'username': username, 'fullname': fullname, 'timezone': timezone, 'LANG': lang, 'nixosversion': nixosversion}
 for _key, _val in scoot_vars.items():
     hm = hm.replace('@@' + _key + '@@', _val)
     users = users.replace('@@' + _key + '@@', _val)
-config = config.replace('@@SCOOT_LOOK@@', 'moonrise')
+config = config.replace('@@SCOOT_LOOK@@', 'afterglow')
 config = config.replace('@@SCOOT_NH_FLAKE@@', '/home/' + username + '/nixos-config')
 config = config.replace('  # @@TIMEZONE@@\n', '  time.timeZone = \"' + timezone + '\";\n')
 config = config.replace('  # @@LOCALE@@\n', '  i18n.defaultLocale = \"' + lang + '\";\n')
@@ -580,13 +580,13 @@ def grab(name):
 flake = grab('scoot_flake_text').replace('@@SYSTEM@@', system)
 config = grab('scoot_config_text')
 lock = grab('scoot_lock_text')
-hm = grab('scoot_hm').replace('@@SCOOT_LOOK@@', 'moonrise')
+hm = grab('scoot_hm').replace('@@SCOOT_LOOK@@', 'afterglow')
 users = grab('scoot_users')
 scoot_vars = {'hostname': hostname, 'username': username, 'fullname': fullname, 'timezone': timezone, 'LANG': lang, 'nixosversion': nixosversion}
 for _key, _val in scoot_vars.items():
     hm = hm.replace('@@' + _key + '@@', _val)
     users = users.replace('@@' + _key + '@@', _val)
-config = config.replace('@@SCOOT_LOOK@@', 'moonrise')
+config = config.replace('@@SCOOT_LOOK@@', 'afterglow')
 config = config.replace('@@SCOOT_NH_FLAKE@@', '/home/' + username + '/nixos-config')
 config = config.replace('  # @@TIMEZONE@@\n', '  time.timeZone = \"' + timezone + '\";\n')
 config = config.replace('  # @@LOCALE@@\n', '  i18n.defaultLocale = \"' + lang + '\";\n')

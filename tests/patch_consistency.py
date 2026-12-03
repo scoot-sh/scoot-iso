@@ -31,23 +31,33 @@ qemu = open(qemu_path).read()
 docker = open(docker_path).read()
 ci = open(ci_path).read()
 
-NIXPKGS_REV = "02c087f3fe673c9e317f206a627cb6b910336dbe"
+NIXPKGS_REV = "78cc855faf4382e44b781c23bf9f456b924ef0e2"
 # The scoot input rides the release tag (flake.nix names the tag); the
-# lock pins the tag's commit. nixpkgs needs no re-sync: v0.7.23's own
+# lock pins the tag's commit. nixpkgs needs no re-sync: v0.8.0's own
 # flake.lock names this same nixpkgs rev.
-SCOOT_REF = "v0.7.23"
-SCOOT_REV = "dc928c9d5bdcdac289a42039f288c6b7996a881f"
+SCOOT_REF = "v0.8.0"
+SCOOT_REV = "66d0e36d92f73b7013a0da373891307c69f5f95c"
 HM_REV = "f53f3267f5d009dd8f99443505e609389d7ff267"
 CACHIX_URL = "https://scoot-sh.cachix.org"
 CACHIX_KEY = "scoot-sh.cachix.org-1:QMj7CMw8uqZxrvqqm6SggdxTHz6Q4prt30ydDcXJXCo="
-LOOK = 'look = "moonrise"'
+LOOK = 'look = "afterglow"'
 LOOK_MARKER = "@@SCOOT_LOOK@@"
+# scoot v0.8.0's shipped looks (its looks/ directory), afterglow (its
+# default) first. tests/render_check.py compares the generated writer's
+# table against the pinned scoot tree itself.
 SCOOT_IDS = [
-    "scoot-moonrise",
-    "scoot-music-desk",
-    "scoot-radial-burst",
-    "scoot-vinyl-sunset",
+    "scoot-afterglow",
+    "scoot-hearth",
+    "scoot-linen",
+    "scoot-nocturne",
+    "scoot-sumi",
+    "scoot-frostline",
+    "scoot-graphite",
+    "scoot-matte-ink",
 ]
+# Retired in scoot v0.8.0 (scoot's migrateName maps each to its
+# replacement with an evaluation warning): nothing here may name one.
+RETIRED_LOOKS = ("moonrise", "ginger-night", "music-desk", "radial-burst", "vinyl-sunset")
 
 # Target flake.nix: same revs, system baked at ISO build, scoot attr.
 check(f"nixpkgs/{NIXPKGS_REV}" in flake, "target flake.nix lost the pinned nixpkgs rev")
@@ -104,7 +114,7 @@ for marker in ("@@TIMEZONE@@", "@@LOCALE@@", "@@SCOOT_USERS@@", "@@SCOOT_HM_USER
 # Mirror module agrees on the load-bearing lines. The template carries
 # the look only via the @@SCOOT_LOOK@@ marker (once, in the NixOS half;
 # the home-manager half lives in the patch stanza, also as the marker);
-# the mirror resolves both halves inline to moonrise.
+# the mirror resolves both halves inline to afterglow.
 check(config.count(LOOK_MARKER) == 1, "target configuration.nix should hold @@SCOOT_LOOK@@ exactly once")
 check(config.count(f'look = "{LOOK_MARKER}"') == 1, "target configuration.nix should hold one look line (the marker)")
 check(LOOK in mirror, "mirror lost the look")
@@ -209,16 +219,22 @@ check("scoot-location.conf" in patch, "patch script lost the location page confi
 check("packagechooser@scoot-location" in patch, "patch script lost the location page sequence entry")
 check("packagechooser_scoot-location" in patch, "patch script lost the location GS key read")
 check("SCOOT_DEFAULT" in patch, "patch script lost the default-desktop constant")
-check('"scoot-moonrise"' in patch, "patch script lost the moonrise default")
+check('SCOOT_DEFAULT = "scoot-afterglow"' in patch, "patch script lost the afterglow default")
 for item_id in SCOOT_IDS:
     check(f'"{item_id}"' in patch, f"patch script lost chooser id {item_id}")
     check(f"- id: {item_id}" in item, f"packagechooser item lost id: {item_id}")
 for anchor in ("host_env_process_output", "build-dir", "packagechooser_packagechooser"):
     check(anchor in patch, f"patch script lost anchor {anchor}")
 
-# Desktop list items: exactly the four scoot looks, moonrise first.
+# Desktop list items: exactly the eight scoot looks, afterglow first.
 check("name: scoot" in item, "packagechooser item lost name: scoot")
-check(item.count("- id: scoot-") == 4, "packagechooser item should hold exactly the four scoot looks")
+check(item.count("- id: scoot-") == len(SCOOT_IDS), f"packagechooser item should hold exactly the {len(SCOOT_IDS)} scoot looks")
+check(item.lstrip().startswith("- id: scoot-afterglow"), "packagechooser items should list afterglow (the default) first")
+for _name, _text in (("target configuration.nix", config), ("mirror", mirror), ("live.nix", live),
+                     ("patch script", patch), ("packagechooser item", item), ("qemu-test", qemu),
+                     ("docker script", docker)):
+    for _retired in RETIRED_LOOKS:
+        check(_retired not in _text, f"{_name} still names the retired look {_retired}")
 
 # Location page: the two choices, home default, one sentence each.
 check("default: home" in location, "location page lost its home default")
@@ -246,23 +262,24 @@ check("scoot-netprobe.conf" in patch, "patch script lost the netprobe config fil
 check("shellprocess@scoot-netprobe" in patch, "patch script lost the pre-partition probe sequence entry")
 check("module:   shellprocess" in patch, "patch script lost the shellprocess instance entry")
 
-# Installed bar: each look's own example layout (not just colors),
-# in the template for every look and mirrored for the canonical one.
-# The live-only Welcome button stays on the live session.
-for _look in ("moonrise", "music-desk", "radial-burst", "vinyl-sunset"):
-    check(f"{_look} = {{" in config, f"template lost the {_look} bar layout")
-for _color in ("#2B3648", "#FCFBFB", "#fdef1d", "#271A1F"):
-    check(_color in config, f"template lost the example bar color {_color}")
-check("window-title" in config, "template lost the window-title bar module")
-check("button.terminal" in config and "button.browser" in config, "template lost the launcher buttons")
-check("exec.load" in config and "exec.cpu" in config, "template lost the load/cpu exec modules")
-check("load.sh" in config and "cpu.sh" in config, "template lost the exec helper scripts")
-check("brightness" in config and "bluetooth" in config, "template lost the radial-burst-only modules")
-check("disc = false" in config, "template lost radial-burst disc = false (v0.6.0 example keeps the span off the disc)")
+# Installed bar: each look's own example layout, read from the pinned
+# scoot tree (docs/examples/<look>/bar.toml) rather than copied, in the
+# template for every look and for the canonical one in the mirror. No
+# palette is pinned: the look layer brings the colors at runtime, and a
+# value in settings would win over it per key. The live-only Welcome
+# button (and the live terminal/browser buttons) stay on the live
+# session.
+check('"/docs/examples/${look}/bar.toml"' in config and "builtins.fromTOML" in config,
+      "template lost the per-look example bar layout read from the scoot tree")
+check('"/docs/examples/afterglow/bar.toml"' in mirror, "mirror lost the afterglow example bar layout")
+check('"/docs/examples/afterglow/bar.toml"' in live, "live session lost the afterglow example bar layout")
+for _side, _text in (("target configuration.nix", config), ("mirror", mirror), ("live.nix", live)):
+    check("colors = {" not in _text and "colors." not in _text,
+          f"{_side} pins bar colors (they would win over the look layer per key)")
+    check("load.sh" not in _text and "cpu.sh" not in _text,
+          f"{_side} still names the retired examples' load/cpu scripts (gone in scoot v0.8.0)")
 check("button.welcome" not in config, "template must not carry the live-only Welcome button")
 check("button.welcome" in live, "live session lost the Welcome button")
-check("window-title" in mirror, "mirror lost the window-title bar module")
-check("exec.load" in mirror and "load.sh" in mirror, "mirror lost the exec modules")
 check("button.welcome" not in mirror, "mirror must not carry the live-only Welcome button")
 # One layout, whichever unit wins: the home unit's empty config used
 # to shadow the system unit (same unit name, home wins), leaving the
@@ -291,7 +308,7 @@ check("DejaVuSans.ttf" not in live, "live session still hand-sets a DejaVu bar f
 # plus the live-only Welcome button, with both Nerd faces and dconf
 # for the activation.
 check("home-manager.users.nixos.programs.scoot" in live, "live session lost the nixos home-manager profile (launcher binds come from it)")
-check("window-title" in live, "live session lost the look bar layout (unstyled bar)")
+check('left = example.left ++ [ "welcome" ]' in live, "live session lost the look bar layout plus Welcome (unstyled bar)")
 check("button.terminal" in live and "button.browser" in live, "live session lost the bar launcher buttons (no terminal/browser from the bar)")
 check('"popup"' in live, "live session lost the bar power popup (no way out of a stuck state)")
 check("fonts.packages" in live, "live session lost fonts.packages (foot's Nerd face falls back)")
@@ -303,10 +320,11 @@ check("settings.autostart.commands" in live, "live session lost the home-manager
 # config never links (no wallpaper), and the switch fails.
 for _side, _text in (("target configuration.nix", config), ("mirror", mirror)):
     check("programs.dconf.enable = true" in _text, f"{_side} lost programs.dconf.enable (home-manager dconf activation fails)")
-check("scootBarLayouts" in config, "template lost the shared bar-layout binding")
-check("scootBarLayouts" in patch, "patch HM stanza lost the shared bar-layout read")
+check("  scootBarLayout =\n" in config, "template lost the shared bar-layout binding")
+check("scootBarLayout config.programs.scoot.look" in patch, "patch HM stanza lost the shared bar-layout read")
+check("scootBarLayout config.programs.scoot.look" in config, "template system bar lost the shared bar-layout read")
 check("systemd.enable = false" in patch, "patch HM stanza lost the home-unit off switch")
-check("moonriseBar" in mirror, "mirror lost the shared moonrise bar binding")
+check(mirror.count("settings = afterglowBar;") == 2, "mirror lost the shared afterglow bar binding (system + user)")
 check("systemd.enable = false" in mirror, "mirror lost the home-unit off switch")
 
 # Mirror identity must equal the test's canonical render identity.
@@ -315,20 +333,22 @@ check('time.timeZone = "UTC"' in mirror, "mirror lost timeZone UTC (test renders
 check('users.users.scoot' in mirror, "mirror lost user scoot (test installs scoot)")
 check('description = "scoot"' in mirror, "mirror lost description scoot (test renders fullname scoot)")
 
-# Themed installed greeter: the look's wallpaper behind ReGreet plus a
-# dark GTK theme and accent CSS through nixpkgs' ReGreet options, in
-# the template for every look and mirrored for the canonical one.
+# Themed installed greeter: scoot's own greeter wiring themes ReGreet
+# from the look (the wallpaper as backdrop, the dark setting, the look's
+# regreet.css, its sans); the template and the mirror add only a GTK
+# theme on the look's polarity and the cover fit. Setting the backdrop,
+# the dark signal or the CSS here would shadow that wiring with values
+# that drift from the look (the v0.8.0 bump failed on exactly that).
 for _side, _text in (("target configuration.nix", config), ("mirror", mirror)):
-    check("programs.scoot.greeter.background" in _text, f"{_side} lost the greeter background (the look's wallpaper)")
-    check("greeterWallpapers" in _text, f"{_side} lost the per-look wallpaper map")
-    check("vinyl-sunset = null" in _text, f"{_side} lost the vinyl-sunset no-wallpaper case")
     check("services.displayManager.regreet" in _text, f"{_side} lost the ReGreet theme block")
     check("Adwaita-dark" in _text, f"{_side} lost the dark GTK theme")
-    check("application_prefer_dark_theme" in _text, f"{_side} lost the dark-mode signal")
-    check("suggested-action" in _text, f"{_side} lost the Login accent CSS")
     check("gnome-themes-extra" in _text, f"{_side} lost the theme package (must be a theme, no daemons)")
-check('music-desk = inputs.scoot.outPath' in config, "template greeter wallpaper must come from the scoot tree (inputs.scoot.outPath)")
-check('moonrise = scoot.outPath' in mirror, "mirror greeter wallpaper must come from the scoot tree (scoot.outPath)")
+    check(".polarity" in _text, f"{_side} lost the GTK theme's polarity read from the look manifest")
+    check('settings.background.fit = "Cover"' in _text, f"{_side} lost the cover fit")
+    for _shadow in ("programs.scoot.greeter.background", "extraCss", "application_prefer_dark_theme"):
+        check(_shadow not in _text, f"{_side} sets {_shadow}, shadowing scoot's look-driven greeter")
+check('"/looks/${look}/look.toml"' in config, "template GTK theme must read the look manifest from the scoot tree")
+check('"/looks/afterglow/look.toml"' in mirror, "mirror GTK theme must read the afterglow manifest from the scoot tree")
 import os as _os
 # The repo root arrives as an explicit argv (a store path in the
 # sandbox, a checkout path locally): the other argv are all store
