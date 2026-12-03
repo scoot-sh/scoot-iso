@@ -266,15 +266,52 @@ nixos-rebuild switch --flake /etc/nixos#scoot
 ```
 
 The bar layout and the login screen follow the look on the next
-rebuild. A look name scoot v0.8.0 retired (moonrise, ginger-night,
-music-desk, radial-burst, vinyl-sunset) evaluates to its replacement
-with a warning naming it; set the new name to silence it.
+rebuild. In a config written by this installer, a look name scoot
+v0.8.0 retired (moonrise, ginger-night, music-desk, radial-burst,
+vinyl-sunset) evaluates to its replacement with a warning naming it.
+A config written by an older installer needs more than that: see
+[Upgrading a system installed before v0.8.0](#upgrading-a-system-installed-before-v080).
 
 To build an ISO whose live session wears another look, change
 `programs.scoot.look` in `nix/live.nix` (the system half and the live
 user's home-manager half) and the example path `liveBar` reads. The
 welcome page names the look in two places (the "wears" line and the
 footer).
+
+## Upgrading a system installed before v0.8.0
+
+**Who this affects:** systems installed by a scoot-iso built on scoot
+v0.7.x or earlier, once you change the `scoot.url` tag in your
+`flake.nix` to v0.8.0 or later. Nothing breaks before that: the
+installed flake pins the scoot tag, so `nix flake update` keeps the old
+release. If you do bump the tag without the steps below, the rebuild
+fails at build time (the bar's load/cpu scripts it copies are gone from
+scoot), before anything switches, so your running system is untouched.
+
+The old `configuration.nix` also sets the greeter backdrop to null and
+pins the old accent CSS and dark setting, which would override scoot's
+look-driven login screen (no wallpaper, and a dark greeter on a light
+look). In `configuration.nix` (`~/nixos-config/` or `/etc/nixos/`):
+
+1. Delete the whole `scootBarLayouts = ...;` binding from the `let`
+   block at the top. It contains the `scootbar-exec-scripts`
+   derivation that copies `load.sh` and `cpu.sh`.
+2. Delete the `programs.scoot.greeter.background = ...;` block (the
+   `greeterWallpapers` map) and the whole
+   `services.displayManager.regreet = ...;` block (the `accents` map,
+   `extraCss` and `application_prefer_dark_theme`).
+3. From the current
+   [`iso/target/configuration.nix`](iso/target/configuration.nix),
+   paste the `scootBarLayout` and `lookManifest` bindings into the
+   `let` block, and the `services.displayManager.regreet` block after
+   `programs.scootbar`.
+4. Change both bar settings lines (`programs.scootbar.settings` and
+   `home-manager.users."<you>".programs.scootbar.settings`) to
+   `scootBarLayout config.programs.scoot.look;`.
+5. Set `programs.scoot.look` and
+   `home-manager.users."<you>".programs.scoot.look` to a current look
+   (see [How to pick another look](#how-to-pick-another-look)), then
+   rebuild with `nh os switch`.
 
 ## Wallpaper credit
 
