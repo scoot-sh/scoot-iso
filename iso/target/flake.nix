@@ -11,7 +11,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/78cc855faf4382e44b781c23bf9f456b924ef0e2";
-    scoot.url = "github:scoot-sh/scoot/v0.8.0";
+    scoot.url = "github:scoot-sh/scoot/v0.8.1";
     home-manager.url = "github:nix-community/home-manager/f53f3267f5d009dd8f99443505e609389d7ff267";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
   };
