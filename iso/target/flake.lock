@@ -82,16 +82,16 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796440171,
-        "narHash": "sha256-l4KWIfNwb3RCfVq0Q0A/gHyf3G3oJbwkyT+rd/XgMBw=",
+        "lastModified": 1797893458,
+        "narHash": "sha256-fK7fYno6Ur0mhtTk2p3gfdKAJA3XAv14EXYdppIj56k=",
         "owner": "scoot-sh",
         "repo": "scoot",
-        "rev": "eb96c1664eed5610ee6abaa9f688a6f18902d94a",
+        "rev": "c75db3ba36b077ef392ea68a95fe2cdd847e109a",
         "type": "github"
       },
       "original": {
         "owner": "scoot-sh",
-        "ref": "v0.8.1",
+        "ref": "v0.9.0",
         "repo": "scoot",
         "type": "github"
       }
