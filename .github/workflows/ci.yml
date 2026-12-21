@@ -130,7 +130,7 @@ jobs:
 
   # Full QEMU install test of the OFFLINE ISO: boots the ISO, screenshots the live session
   # and the welcome window, installs offline with the GUI-identical
-  # files and the network cut, reboots into ReGreet, logs in, checks
+  # files and the network cut, reboots into scootgreet, logs in, checks
   # scoot + bar + wallpaper via `scoot msg`, and screenshots the
   # installed desktop. Runs on every PR on ubuntu-latest: the kvm-probe
   # job above proves /dev/kvm is usable there with the udev rule.
@@ -198,7 +198,7 @@ jobs:
   # the target closure is NOT on the ISO, installs the canonical system
   # with the network up (every path substituted from cache.nixos.org and
   # the scoot Cachix, every flake input fetched from GitHub), reboots
-  # into ReGreet, logs in and checks scoot + bar + wallpaper.
+  # into scootgreet, logs in and checks scoot + bar + wallpaper.
   qemu-test-online:
     needs: [build-iso, kvm-probe]
     runs-on: ubuntu-latest

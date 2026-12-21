@@ -1,7 +1,7 @@
 # The scoot live system: a graphical NixOS installer ISO that boots
 # straight into a scoot session (full desktop profile, afterglow
 # look, scoot's default) with autologin (live media only: standard for installer ISOs;
-# the installed system never autologins, it gets ReGreet).
+# the installed system never autologins, it gets scootgreet).
 #
 # The live nixos user is managed by home-manager (see flake.nix: the
 # live system imports the home-manager module with the scoot home
@@ -272,7 +272,7 @@ in
 
     # Boot straight into the scoot session on live media only. This is
     # greetd's initial session (not displayManager.autoLogin), and it
-    # exists only on the ISO: the installed system gets ReGreet with no
+    # exists only on the ISO: the installed system gets scootgreet with no
     # autologin. Note default_session.command below is parse-only:
     # greetd 0.10.3 refuses to start when default_session has no command
     # (greetd/src/config/mod.rs: "default_session contains no command"),

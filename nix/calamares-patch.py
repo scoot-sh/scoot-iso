@@ -130,13 +130,7 @@ LOCALE_LINE = '  i18n.defaultLocale = "@@LANG@@";\n'
 # scoot's own.
 SCOOT_LOOKS = {
     "scoot-afterglow": "afterglow",
-    "scoot-hearth": "hearth",
     "scoot-linen": "linen",
-    "scoot-nocturne": "nocturne",
-    "scoot-sumi": "sumi",
-    "scoot-frostline": "frostline",
-    "scoot-graphite": "graphite",
-    "scoot-matte-ink": "matte-ink",
 }
 SCOOT_DEFAULT = "scoot-afterglow"
 
@@ -315,12 +309,12 @@ def main() -> None:
         '    scoot_looks = ' + repr(SCOOT_LOOKS) + '\n'
         '    if scoot_choice in scoot_looks:\n'
         '        scoot_look = scoot_looks[scoot_choice]\n'
-        # The scoot branch writes its own greeter files (ReGreet, never
+        # The scoot branch writes its own greeter files (scootgreet, never
         # autologin), so the stock autologin snippet never lands — the
         # safe direction, but loud: the user's tick must not vanish
         # silently (mirrors the no-user warnings below).
         '        if gs.value("autoLoginUser") is not None:\n'
-        '            libcalamares.utils.warning("scoot install ignores the automatic-login choice: the installed system always greets with ReGreet and never autologins")\n'
+        '            libcalamares.utils.warning("scoot install ignores the automatic-login choice: the installed system always greets with scootgreet and never autologins")\n'
         '        scoot_loc = gs.value("packagechooser_scoot-location")\n'
         '        if scoot_loc not in ("home", "system"):\n'
         '            scoot_loc = "home"\n'

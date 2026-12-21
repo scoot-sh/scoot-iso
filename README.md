@@ -2,13 +2,13 @@
 
 A NixOS live + installer ISO with the scoot desktop: boot the USB stick
 and you are in a full scoot session; run the installer and the target
-gets the scoot desktop profile with the ReGreet login screen.
+gets the scoot desktop profile with the scootgreet login screen.
 
 > Screenshots (QEMU screendumps taken by `scripts/qemu-test.sh` in CI,
 > never hand captures):
 >
 > ![The live session: the welcome window, with the scoot cat over the headline](docs/screenshots/live-session.png)
-> ![The installed desktop after a real ReGreet login, captured before scoot v0.8.0: the moonrise wallpaper and bar layout, with icons](docs/screenshots/installed-desktop.png)
+> ![The installed desktop after a real login, captured before scoot v0.8.0: the moonrise wallpaper and bar layout, with icons](docs/screenshots/installed-desktop.png)
 >
 > These were captured before scoot v0.8.0 retired moonrise and
 > ginger-night; the ISO now boots and installs the afterglow look. The
@@ -132,10 +132,9 @@ Boot the stick in UEFI mode.
   work.) The installed system does not ship the page or the
   button — after installing, the same guides live at
   <https://www.scoot.sh/>.
-- Calamares, with eight **scoot** entries in the Desktop list, one per
-  look the pinned scoot ships (afterglow, hearth, linen, nocturne,
-  sumi, frostline, graphite, matte-ink), **scoot (afterglow)**
-  selected by default.
+- Calamares, with two **scoot** entries in the Desktop list, one per
+  look the pinned scoot ships (afterglow and linen),
+  **scoot (afterglow)** selected by default.
 - Autologin here is live-media-only (standard for installer ISOs). The
   installed system never autologins. The live session also never locks
   or blanks the screen (the profile's idle policy is switched back off
@@ -199,11 +198,10 @@ in this repo), then builds the first system from it with
 - `configuration.nix`: imports scoot's NixOS modules
   (`nixosModules.scoot`, `nixosModules.scootbar`) and home-manager
   (`nixosModules.home-manager`), enables the desktop profile with the
-  chosen look, the session entry, the ReGreet greeter
-  (`programs.scoot.greeter`: greetd running ReGreet under cage,
-  wearing the chosen look too: scoot themes it from the look, with the
-  look's wallpaper behind the login card, its colors and accent Login
-  button, and a dark GTK theme, or the light one for linen), the
+  chosen look, the session entry, the scootgreet login screen
+  (`programs.scoot.greeter`: greetd running scootgreet under cage,
+  wearing the chosen look too: its wallpaper behind the login card,
+  its colors and its font), the
   scootbar (the look's own example bar layout from the pinned scoot,
   with a Nerd Font face for its icons), `programs.nh` pointed at the
   flake itself, and the scoot
@@ -248,8 +246,7 @@ dropping scoot.
 
 The live session and the installer default both wear `afterglow`,
 scoot's default look. The installer offers every look the pinned scoot
-ships: `afterglow`, `hearth`, `linen` (the one light look), `nocturne`,
-`sumi`, `frostline`, `graphite` and `matte-ink`, each with its own
+ships: `afterglow` and `linen` (the light look), each with its own
 wallpaper. In the Calamares Desktop list each look is its own
 **scoot** entry, so the choice happens at install time; afterglow is
 pre-selected.
@@ -267,8 +264,10 @@ nixos-rebuild switch --flake /etc/nixos#scoot
 
 The bar layout and the login screen follow the look on the next
 rebuild. In a config written by this installer, a look name scoot
-v0.8.0 retired (moonrise, ginger-night, music-desk, radial-burst,
-vinyl-sunset) evaluates to its replacement with a warning naming it.
+v0.8.0 or v0.9.0 retired (moonrise, ginger-night, music-desk,
+radial-burst, vinyl-sunset, hearth, nocturne, sumi, frostline,
+graphite, matte-ink) evaluates to its replacement (linen for
+music-desk, else afterglow) with a warning naming it.
 A config written by an older installer needs more than that: see
 [Upgrading a system installed before v0.8.0](#upgrading-a-system-installed-before-v080).
 
@@ -277,6 +276,25 @@ To build an ISO whose live session wears another look, change
 user's home-manager half) and the example path `liveBar` reads. The
 welcome page names the look in two places (the "wears" line and the
 footer).
+
+## The login screen
+
+The installed system logs in through scootgreet. It opens on the
+password field when the machine has one user. For a screen reader on
+the login screen, add this to `configuration.nix` and rebuild:
+
+```nix
+services.orca.enable = true;
+```
+
+Then Super+Alt+S starts and stops Orca there. No screen reader is
+installed unless you turn one on. The settings are listed in
+[scoot's login screen guide](https://www.scoot.sh/scootgreet/screen/).
+
+A system installed by an earlier scoot-iso has a
+`services.displayManager.regreet = ...;` block and a `lookManifest`
+binding in its `configuration.nix`. From scoot v0.9.0 they do nothing:
+delete both.
 
 ## Upgrading a system installed before v0.8.0
 
@@ -288,10 +306,8 @@ release. If you do bump the tag without the steps below, the rebuild
 fails at build time (the bar's load/cpu scripts it copies are gone from
 scoot), before anything switches, so your running system is untouched.
 
-The old `configuration.nix` also sets the greeter backdrop to null and
-pins the old accent CSS and dark setting, which would override scoot's
-look-driven login screen (no wallpaper, and a dark greeter on a light
-look). In `configuration.nix` (`~/nixos-config/` or `/etc/nixos/`):
+The old `configuration.nix` also sets the greeter backdrop to null,
+which would leave the login screen without the look's wallpaper. In `configuration.nix` (`~/nixos-config/` or `/etc/nixos/`):
 
 1. Delete the whole `scootBarLayouts = ...;` binding from the `let`
    block at the top. It contains the `scootbar-exec-scripts`
@@ -302,9 +318,7 @@ look). In `configuration.nix` (`~/nixos-config/` or `/etc/nixos/`):
    `extraCss` and `application_prefer_dark_theme`).
 3. From the current
    [`iso/target/configuration.nix`](iso/target/configuration.nix),
-   paste the `scootBarLayout` and `lookManifest` bindings into the
-   `let` block, and the `services.displayManager.regreet` block after
-   `programs.scootbar`.
+   paste the `scootBarLayout` binding into the `let` block.
 4. Change both bar settings lines (`programs.scootbar.settings` and
    `home-manager.users."<you>".programs.scootbar.settings`) to
    `scootBarLayout config.programs.scoot.look;`.
@@ -315,9 +329,12 @@ look). In `configuration.nix` (`~/nixos-config/` or `/etc/nixos/`):
 
 ## Wallpaper credit
 
-The looks' wallpapers (`looks/*/wallpaper.webp` in the pinned scoot)
-are drawn by scoot's design lab and ship under scoot's MIT license; see
-scoot's `NOTICE`.
+The looks' wallpapers (`looks/*/wallpaper*.webp` in the pinned scoot)
+are third-party images, cropped and mirrored by scoot: afterglow's is
+ESO/M. Kornmesser, "Artist's impression of the planet orbiting Proxima
+Centauri", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+linen's is "Purple sky" by Rodion Kutsaiev, CC0. See scoot's `NOTICE`
+and each look's `credits.json`.
 
 ## ISO size
 
@@ -360,7 +377,7 @@ is not available yet.
   [Installing needs the network](#installing-needs-the-network)).
   Reconnect and run the installer again from the start.
 - **Installed system boots to a black screen.**
-  ReGreet (cage) is up but the scoot session failed: switch to a VT,
+  You logged in but the scoot session failed: switch to a VT,
   log in, `journalctl --user-unit scoot-session.target -b` and
   `scoot msg version` after starting a headless session. If the
   greeter itself is missing, `systemctl status greetd`.
@@ -385,7 +402,7 @@ nix flake lock --update-input scoot   # re-pin scoot (then re-verify the look li
 ### The QEMU test
 
 `scripts/qemu-test.sh` boots an ISO in QEMU, installs, boots the
-installed disk, logs in through ReGreet and checks the session. CI runs
+installed disk, logs in through scootgreet and checks the session. CI runs
 it on every PR (x86_64, KVM). It is a maintainer tool, not a way to
 install a machine. `--mode` picks what it proves:
 
