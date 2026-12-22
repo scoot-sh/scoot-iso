@@ -767,6 +767,13 @@ topo=\$(nix eval --no-write-lock-file --raw '/mnt/home/'$TEST_USER'/nixos-config
 [ -n \"\$topo\" ] || { echo EVAL-FAIL >&2; exit 1; }
 [ ! -e \"\$topo\" ] || { echo SLIM-FAIL: the target toplevel already rides this ISO >&2; exit 1; }
 echo TOPLEVEL-NOT-ON-ISO-OK
+# The installer must not compile: every scoot package is in the live
+# store or on a cache. (A compile in the live session's RAM took the
+# guest down.)
+dry=\$(nix build --dry-run --no-link --no-write-lock-file '/mnt/home/'$TEST_USER'/nixos-config#nixosConfigurations.scoot.config.system.build.toplevel' 2>&1) || { echo \"\$dry\" >&2; exit 1; }
+compiles=\$(echo \"\$dry\" | grep -E '/nix/store/[a-z0-9]{32}-scoot[a-z-]*-[0-9][0-9.]*\.drv' || true)
+[ -z \"\$compiles\" ] || { echo \"ONLINE-NO-COMPILE-FAIL: the installer would build: \$compiles\" >&2; exit 1; }
+echo ONLINE-NO-COMPILE-OK
 rc=0
 nixos-install --flake /mnt/home/$TEST_USER/nixos-config#scoot --root /mnt --no-root-passwd --no-write-lock-file --no-channel-copy --option build-dir /nix/var/nix/builds > /tmp/install-online.log 2>&1 || rc=\$?
 echo ONLINE-INSTALL-RC:\$rc

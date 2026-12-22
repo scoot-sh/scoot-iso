@@ -23,6 +23,7 @@
   calamaresOverlay,
   targetToplevel,
   shipTargetClosure,
+  targetOnlyPackages,
   ...
 }:
 
@@ -363,7 +364,11 @@ in
     # own lock at ISO build time), so no --override-input is needed and
     # the installed flake.lock stays pristine. The default (online) ISO
     # carries none of this: a real install needs the network anyway.
-    isoImage.storeContents = lib.optionals shipTargetClosure ([ targetToplevel ] ++ targetInputSrcs);
+    # Both ISOs carry the login and lock screens of the installed
+    # system (targetOnlyPackages, flake.nix): compiling them during an
+    # install runs a 4 GB machine out of memory.
+    isoImage.storeContents =
+      targetOnlyPackages ++ lib.optionals shipTargetClosure ([ targetToplevel ] ++ targetInputSrcs);
 
     # A distinct file name, so the two variants never share an output
     # directory slot or an artifact name.

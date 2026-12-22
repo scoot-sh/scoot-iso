@@ -156,7 +156,9 @@ filesystems and config differ from anything the ISO could ship,
 installs like any other NixOS. The ISO's store still helps:
 `nixos-install` also substitutes from the live system's store, so every
 path the live system shares with your installed system is copied locally
-instead of downloaded, and the rest comes over the network. (The offline
+instead of downloaded, and the rest comes over the network. Both ISOs
+carry the installed system's login and lock screens, which no cache
+holds, so the installer does not compile them. (The offline
 ISO also holds the reference system's paths, which helps only an install
 that matches it.)
 

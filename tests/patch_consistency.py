@@ -443,6 +443,8 @@ check("CLOSURE-NO-REGREET-OK" in qemu and "CLOSURE-NO-ORCA-OK" in qemu, "qemu-te
 check("usb-tablet" not in qemu, "qemu-test gives the guest a pointer the keyboard login must not need")
 check("usb-kbd" in qemu, "qemu-test lost the usb-kbd (virt has no PS/2: password typing lands nowhere)")
 check("input-send-event" not in qemu, "qemu-test drives a pointer again (scootgreet logs in by keyboard)")
+check("ONLINE-NO-COMPILE-FAIL" in qemu, "qemu-test lost the check that the installer compiles nothing")
+check("targetOnlyPackages ++" in live, "the ISOs lost the installed system's login and lock screens")
 check("LOGIN-OK" in qemu, "qemu-test lost the hard login proof")
 check("LOGIN-FAIL" in qemu, "qemu-test lost the login-failure exit (login must be hard, not best effort)")
 check("--headless" not in qemu, "qemu-test still runs a headless stand-in instead of the real logged-in session")

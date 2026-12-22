@@ -145,6 +145,17 @@
                 calamaresOverlay = mkCalamaresOverlay (calamaresFor system);
                 targetToplevel =
                   self.nixosConfigurations."scoot-target-${system}".config.system.build.toplevel;
+                # The installed system's scoot packages the live session
+                # does not itself use and scoot's Cachix does not hold:
+                # without them on the ISO the installer compiles them.
+                targetOnlyPackages =
+                  let
+                    target = self.nixosConfigurations."scoot-target-${system}".config;
+                  in
+                  [
+                    target.programs.scootgreet.package
+                    target.programs.scoot.desktop.idle.lock.package
+                  ];
               };
             };
           # Reference target machine (stub hardware): its closure ships
