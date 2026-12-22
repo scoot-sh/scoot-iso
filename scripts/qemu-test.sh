@@ -7,7 +7,7 @@
 #   online   the ONLINE ISO (iso): phases 1 to 1c,
 #            then asserts the target closure is not on the ISO and
 #            installs the canonical system with the network up, then
-#            phase 3 (reboot, ReGreet login, session checks). Phases
+#            phase 3 (reboot, scootgreet login, session checks). Phases
 #            2a, 2b, 3e and 4 test the offline ISO and are skipped.
 #   live     either ISO: phases 1 to 1c only (boot to the live session,
 #            its desktop and the shipped installer patch); no disk is
@@ -31,7 +31,7 @@
 #    2c. the same tweak, with the network up, installs with the normal
 #        substituters (set QEMU_TEST_ONLINE_TWEAK=0 to skip: it doubles
 #        the run, and CI may prove only the offline half).
-# 3. Reboots the installed disk into ReGreet (screendump), logs in, and
+# 3. Reboots the installed disk into scootgreet (screendump), logs in, and
 #    checks scoot + bar + wallpaper via `scoot msg` and screenshots,
 #    all through the QEMU guest agent.
 #
@@ -260,7 +260,7 @@ start_vm() {
     -drive file="$DISK",if=virtio,format=qcow2 \
     ${extra[@]} \
     -vga none -device virtio-gpu-pci -display none \
-    -device qemu-xhci -device usb-tablet -device usb-kbd \
+    -device qemu-xhci -device usb-kbd \
     -serial file:"$WORKDIR/serial-$boot.log" \
     -netdev user,id=net0,hostfwd=tcp::10022-:22 \
     -device virtio-net-pci,netdev=net0 \
@@ -767,6 +767,13 @@ topo=\$(nix eval --no-write-lock-file --raw '/mnt/home/'$TEST_USER'/nixos-config
 [ -n \"\$topo\" ] || { echo EVAL-FAIL >&2; exit 1; }
 [ ! -e \"\$topo\" ] || { echo SLIM-FAIL: the target toplevel already rides this ISO >&2; exit 1; }
 echo TOPLEVEL-NOT-ON-ISO-OK
+# The installer must not compile: every scoot package is in the live
+# store or on a cache. (A compile in the live session's RAM took the
+# guest down.)
+dry=\$(nix build --dry-run --no-link --no-write-lock-file '/mnt/home/'$TEST_USER'/nixos-config#nixosConfigurations.scoot.config.system.build.toplevel' 2>&1) || { echo \"\$dry\" >&2; exit 1; }
+compiles=\$(echo \"\$dry\" | grep -E '/nix/store/[a-z0-9]{32}-scoot[a-z-]*-[0-9][0-9.]*\.drv' || true)
+[ -z \"\$compiles\" ] || { echo \"ONLINE-NO-COMPILE-FAIL: the installer would build: \$compiles\" >&2; exit 1; }
+echo ONLINE-NO-COMPILE-OK
 rc=0
 nixos-install --flake /mnt/home/$TEST_USER/nixos-config#scoot --root /mnt --no-root-passwd --no-write-lock-file --no-channel-copy --option build-dir /nix/var/nix/builds > /tmp/install-online.log 2>&1 || rc=\$?
 echo ONLINE-INSTALL-RC:\$rc
@@ -781,37 +788,55 @@ sleep 10
 stop_vm
 fi
 
-echo "=== phase 3: boot installed system, check greeter + session ==="
-start_vm c
-wait_ga
-sleep 30 # ReGreet should be up
-qmp screendump "{\"filename\": \"$WORKDIR/regreet.ppm\"}" >/dev/null
-echo "greeter screenshot: $WORKDIR/regreet.ppm"
-guest_exec 'systemctl is-active greetd && pgrep -af "[c]age|[r]egreet" | head -5 && echo GREETER-OK'
-# Log in through ReGreet for real (HARD: the test fails here if login
-# does not land). ReGreet 0.5 shows User+Session preselected with a
-# Login button but no password field: clicking Login reveals it, and
-# only then does typing the password + Enter log in. Keyboard-only
-# send-key can never summon the field, so the click goes over the
-# absolute pointer (usb-tablet above) via QMP input-send-event. (The
-# virt board has no PS/2 keyboard either, so usb-kbd above is what the
-# password typing lands on.)
-# Coordinates are fractions of the 0..32767 absolute range, so any
-# framebuffer size lands on the button (Login sits near (0.684w, 0.596h)
-# at the 1280x800 virtio-gpu default, measured from the greeter
-# screenshot; CI renders the same 1280x800 frame).
-qmp_click() { # qmp_click <xfrac> <yfrac>
-  local x y
-  x=$(python3 -c "print(int(32767 * float('$1')))")
-  y=$(python3 -c "print(int(32767 * float('$2')))")
-  qmp input-send-event "{\"events\": [{\"type\": \"abs\", \"data\": {\"axis\": \"x\", \"value\": $x}}, {\"type\": \"abs\", \"data\": {\"axis\": \"y\", \"value\": $y}}, {\"type\": \"btn\", \"data\": {\"down\": true, \"button\": \"left\"}}]}" >/dev/null
-  sleep 0.5
-  qmp input-send-event '{"events": [{"type": "btn", "data": {"down": false, "button": "left"}}]}' >/dev/null
-  sleep 1
+# greeter_up: scootgreet's own screen process is running as greetd's
+# greeter user. Anchored on argv[0], so cage (whose command line also
+# names `scootgreet greet`) and the text-login fallback do not count.
+greeter_up() {
+  guest_exec 'pgrep -u greeter -af "^[^ ]*/bin/scootgreet greet " && echo GREETER-UP' 2>/dev/null | grep -q GREETER-UP
 }
-# QMP send-key takes qcode names; password is [a-z0-9] by construction.
-# One key per send-key call: a single call presses its whole key list
-# as a chord, so typing means one call per character.
+# Poll the frame itself for greeter content: a uniform frame is not
+# ready, a varied one is (the look's wallpaper is behind the card).
+qmp_ready() { # $1 = ppm path; echoes READY or NOT-READY
+  python3 - "$1" <<'EOF'
+import sys
+try:
+    p = open(sys.argv[1], "rb").read()
+    assert p[:2] == b"P6"
+    i = p.rfind(b"\n255\n")
+    assert i > 0
+    raw = p[i + 5:]
+    samp = raw[:: max(1, len(raw) // 3000)]
+    print("READY" if len(set(samp)) > 64 else "NOT-READY")
+except Exception:
+    print("NOT-READY")
+EOF
+}
+# HARD: the screen is up and drawn, and greetd never fell back to the
+# text login (the fallback writes its log first).
+wait_greeter() { # $1 = screenshot basename
+  local shot="$WORKDIR/$1.ppm" up=0
+  for _ in $(seq 1 36); do
+    qmp screendump "{\"filename\": \"$shot\"}" >/dev/null 2>&1 || true
+    if greeter_up && [ "$(qmp_ready "$shot")" = READY ]; then up=1; break; fi
+    sleep 5
+  done
+  if [ "$up" != 1 ]; then
+    echo "GREETER-FAIL: no drawn scootgreet screen" >&2
+    guest_exec 'systemctl status greetd --no-pager | head -30; pgrep -af "[c]age|[g]reet"; cat /var/lib/scootgreet/fallback.log' || true
+    return 1
+  fi
+  sleep 3 # let the field take focus
+  qmp screendump "{\"filename\": \"$shot\"}" >/dev/null
+  guest_exec 'systemctl is-active greetd && test ! -s /var/lib/scootgreet/fallback.log && echo GREETER-OK'
+  echo "greeter screenshot: $shot"
+}
+# QMP send-key takes qcode names; user and password are [a-z0-9] by
+# construction. One key per send-key call: a single call presses its
+# whole key list as a chord, so typing means one call per character.
+press() { # press <qcode>
+  qmp send-key "{\"keys\": [{\"type\":\"qcode\",\"data\":\"$1\"}], \"hold-time\": 50}" >/dev/null
+  sleep 0.3
+}
 type_into_greeter() {
   local text="$1" ch key
   local i
@@ -826,8 +851,7 @@ type_into_greeter() {
       ' ') key="spc" ;;
       *) echo "type_into_greeter: unsupported char $ch" >&2; return 1 ;;
     esac
-    qmp send-key "{\"keys\": [{\"type\":\"qcode\",\"data\":\"$key\"}], \"hold-time\": 50}" >/dev/null
-    sleep 0.3
+    press "$key"
   done
   sleep 1
 }
@@ -836,39 +860,91 @@ type_into_greeter() {
 session_up() {
   guest_exec 'ls /run/user/1000/scoot.sock >/dev/null 2>&1 && sudo -u '$TEST_USER' env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user is-active scoot.service >/dev/null 2>&1 && echo SESSION-UP' 2>/dev/null | grep -q SESSION-UP
 }
-attempt_login() {
-  # Escape first: returns a half-typed prompt to the user-select state,
-  # so a retry never appends a full password to a partial one.
-  qmp send-key '{"keys": [{"type":"qcode","data":"esc"}], "hold-time": 50}' >/dev/null
-  sleep 2
-  qmp_click 0.684 0.596 # Login: reveals the password field
-  sleep 4
-  type_into_greeter "$TEST_PASS"
-  qmp send-key '{"keys": [{"type":"qcode","data":"ret"}], "hold-time": 50}' >/dev/null
-}
-echo "=== phase 3a: log in through ReGreet (hard) ==="
-attempt_login
-login_ok=0
-for _ in $(seq 1 12); do
-  if session_up; then login_ok=1; break; fi
-  sleep 5
-done
-if [ "$login_ok" != 1 ]; then
-  echo "login attempt 1 missed; clicking Login again and retyping"
-  qmp screendump "{\"filename\": \"$WORKDIR/login-retry.ppm\"}" >/dev/null || true
-  attempt_login
-  for _ in $(seq 1 12); do
-    if session_up; then login_ok=1; break; fi
+wait_session() {
+  for _ in $(seq 1 24); do
+    if session_up; then return 0; fi
     sleep 5
   done
-fi
-if [ "$login_ok" != 1 ]; then
-  echo "LOGIN-FAIL: no user session after two ReGreet attempts" >&2
-  qmp screendump "{\"filename\": \"$WORKDIR/login-failure.ppm\"}" >/dev/null || true
-  guest_exec 'loginctl list-sessions || true; pgrep -au 1000 | head -10 || true; systemctl status greetd --no-pager | head -20 || true'
+  return 1
+}
+# The only person on the machine opens on the password field
+# (scootgreet's user list), so this types no name.
+login_prefilled() { # login_prefilled <password>
+  type_into_greeter "$1"
+  press ret
+}
+# Escape leaves the prefilled card for an empty username field; then the
+# name and the password, each with Enter.
+login_by_name() { # login_by_name <user> <password>
+  press esc
+  sleep 2
+  type_into_greeter "$1"
+  press ret
+  sleep 4 # greetd's question
+  type_into_greeter "$2"
+  press ret
+}
+login_failed_dump() { # $1 = screenshot basename
+  qmp screendump "{\"filename\": \"$WORKDIR/$1.ppm\"}" >/dev/null || true
+  guest_exec 'loginctl list-sessions || true; pgrep -au 1000 | head -10 || true; systemctl status greetd --no-pager | head -20 || true; journalctl -b --no-pager -t greetd -n 30 || true'
+}
+
+echo "=== phase 3: boot installed system, check greeter + session ==="
+start_vm c
+wait_ga
+wait_greeter greeter
+# What the installed system is made of: scootgreet and no ReGreet; no
+# screen reader unless someone turns it on. Its size is printed for the
+# record.
+guest_exec '
+closure=$(nix-store -qR /run/current-system) || exit 1
+fail=0
+echo "$closure" | grep -qE -- "-scootgreet-[0-9]" && echo CLOSURE-SCOOTGREET-OK || { echo CLOSURE-SCOOTGREET-FAIL; fail=1; }
+if echo "$closure" | grep -i regreet; then echo CLOSURE-NO-REGREET-FAIL; fail=1; else echo CLOSURE-NO-REGREET-OK; fi
+if echo "$closure" | grep -E -- "-orca-[0-9]"; then echo CLOSURE-NO-ORCA-FAIL; fail=1; else echo CLOSURE-NO-ORCA-OK; fi
+nix --extra-experimental-features nix-command path-info -S /run/current-system | awk "{ printf \"INSTALLED-CLOSURE-BYTES: %s\\n\", \$2 }"
+exit $fail
+'
+
+echo "=== phase 3a: log in through scootgreet (hard) ==="
+# A wrong password first, typed with no name: PAM must refuse it for
+# this user (so the card opened on their password field), no session may
+# appear, and the screen must stay. This is also what shows that
+# session_up can say no.
+auth_failures() {
+  guest_exec 'journalctl -b --no-pager | grep -cE "pam_unix\(greetd:auth\): authentication failure.*user='$TEST_USER'( |$)" || true' | tail -1
+}
+[ "$(auth_failures)" = 0 ] || { echo "LOGIN-FAIL: an authentication failure before any key was typed" >&2; exit 1; }
+login_prefilled "x$TEST_PASS"
+refused=0
+for _ in $(seq 1 12); do
+  sleep 5
+  if [ "$(auth_failures)" != 0 ]; then refused=1; break; fi
+done
+sleep 10 # longer than a successful login takes to raise its session
+if [ "$refused" != 1 ] || session_up || ! greeter_up; then
+  echo "WRONG-PASSWORD-FAIL: refused=$refused (want a PAM refusal for $TEST_USER, no session, the screen still up)" >&2
+  login_failed_dump wrong-password-failure
   exit 1
 fi
-echo "LOGIN-OK: real ReGreet login as $TEST_USER"
+qmp screendump "{\"filename\": \"$WORKDIR/greeter-wrong-password.ppm\"}" >/dev/null
+echo "WRONG-PASSWORD-OK: refused, no session"
+login_by_name "$TEST_USER" "$TEST_PASS"
+if ! wait_session; then
+  echo "login attempt 1 missed; retyping the name and password"
+  qmp screendump "{\"filename\": \"$WORKDIR/login-retry.ppm\"}" >/dev/null || true
+  login_by_name "$TEST_USER" "$TEST_PASS"
+  if ! wait_session; then
+    echo "LOGIN-FAIL: no user session after two scootgreet attempts" >&2
+    login_failed_dump login-failure
+    exit 1
+  fi
+fi
+if greeter_up; then
+  echo "LOGIN-FAIL: the greeter is still running beside the session" >&2
+  exit 1
+fi
+echo "LOGIN-OK: real scootgreet login as $TEST_USER"
 sleep 5 # let bar + wallpaper settle
 qmp screendump "{\"filename\": \"$WORKDIR/installed-session.ppm\"}" >/dev/null
 echo "installed session screenshot: $WORKDIR/installed-session.ppm"
@@ -896,7 +972,7 @@ if grep -q "path:/nix/store" /home/'$TEST_USER'/nixos-config/flake.lock; then ec
 exit $fail
 '
 echo "=== phase 3c: prove the REAL logged-in session (hard) ==="
-# No headless stand-in: these run against the session the ReGreet login
+# No headless stand-in: these run against the session the scootgreet login
 # above started, as the installed user. Every check is a hard gate:
 # each prints <NAME>-OK or <NAME>-FAIL and a failure sets fail=1, so the
 # block runs every check (the log shows all of them) and then exits
@@ -1126,57 +1202,23 @@ stop_vm
 echo "=== phase 4b: the tweak install boots and logs in ==="
 start_vm c
 wait_ga
-# Poll the frame itself for greeter content before clicking: a uniform
-# frame is not ready, a varied one is. Capped at 90 s and never fatal:
-# the login attempts below stay the hard gate. (Before `-vga none` in
-# start_vm this never saw READY on KVM: the dump read the dark std-VGA
-# console while cage lit virtio-gpu, so the old 4-minute cap was always
-# spent in full.)
-qmp_ready() { # $1 = ppm path; echoes READY or NOT-READY
-  python3 - "$1" <<'EOF'
-import sys
-try:
-    p = open(sys.argv[1], "rb").read()
-    assert p[:2] == b"P6"
-    i = p.rfind(b"\n255\n")
-    assert i > 0
-    raw = p[i + 5:]
-    samp = raw[:: max(1, len(raw) // 3000)]
-    print("READY" if len(set(samp)) > 64 else "NOT-READY")
-except Exception:
-    print("NOT-READY")
-EOF
-}
-ready=0
-for _ in $(seq 1 9); do
-  qmp screendump "{\"filename\": \"$WORKDIR/tweak-session.ppm\"}" >/dev/null 2>&1 || true
-  if [ "$(qmp_ready "$WORKDIR/tweak-session.ppm")" = READY ]; then ready=1; break; fi
-  sleep 10
-done
-[ "$ready" = 1 ] && echo TWEAK-DISPLAY-READY || echo "TWEAK-DISPLAY-WARN: framebuffer stayed uniform; attempting login anyway"
-guest_exec 'systemctl is-active greetd && echo TWEAK-GREETER-OK'
-attempt_login
-login_ok=0
-for _ in $(seq 1 12); do
-  if session_up; then login_ok=1; break; fi
-  sleep 5
-done
-if [ "$login_ok" != 1 ]; then
-  echo "login attempt 1 missed; clicking Login again and retyping"
+wait_greeter tweak-greeter
+# A fresh install remembers nobody: its only person opens on the
+# password field, the path a person at this machine takes.
+login_prefilled "$TEST_PASS"
+if ! wait_session; then
+  echo "login attempt 1 missed; retyping the password"
   qmp screendump "{\"filename\": \"$WORKDIR/tweak-login-retry.ppm\"}" >/dev/null || true
-  attempt_login
-  for _ in $(seq 1 12); do
-    if session_up; then login_ok=1; break; fi
-    sleep 5
-  done
-fi
-if [ "$login_ok" != 1 ]; then
-  echo "TWEAK-LOGIN-FAIL: no user session after the online tweak install" >&2
-  qmp screendump "{\"filename\": \"$WORKDIR/tweak-login-failure.ppm\"}" >/dev/null || true
-  guest_exec 'loginctl list-sessions || true; pgrep -au 1000 | head -10 || true; systemctl status greetd --no-pager | head -20 || true'
-  exit 1
+  login_prefilled "$TEST_PASS"
+  if ! wait_session; then
+    echo "TWEAK-LOGIN-FAIL: no user session after the online tweak install" >&2
+    login_failed_dump tweak-login-failure
+    exit 1
+  fi
 fi
 echo "TWEAK-ONLINE-LOGIN-OK: tweak install boots and logs in with the network path"
+sleep 5 # let bar + wallpaper settle
+qmp screendump "{\"filename\": \"$WORKDIR/tweak-session.ppm\"}" >/dev/null
 guest_exec '
 export XDG_RUNTIME_DIR=/run/user/1000
 export SCOOT_SOCKET=$XDG_RUNTIME_DIR/scoot.sock

@@ -12,7 +12,7 @@
     # Mocu as the default cursor theme, nightly retired, installer takes
     # tagged releases only; looks as a catalog with the declared default
     # at programs.scoot.look, the greeter following it at build time).
-    scoot.url = "github:scoot-sh/scoot/v0.8.1";
+    scoot.url = "github:scoot-sh/scoot/v0.9.0";
     # Pinned to home-manager master at f53f3267 (2026-10-05), for the
     # installed user's desktop-profile half.
     home-manager.url = "github:nix-community/home-manager/f53f3267f5d009dd8f99443505e609389d7ff267";
@@ -145,6 +145,17 @@
                 calamaresOverlay = mkCalamaresOverlay (calamaresFor system);
                 targetToplevel =
                   self.nixosConfigurations."scoot-target-${system}".config.system.build.toplevel;
+                # The installed system's scoot packages the live session
+                # does not itself use and scoot's Cachix does not hold:
+                # without them on the ISO the installer compiles them.
+                targetOnlyPackages =
+                  let
+                    target = self.nixosConfigurations."scoot-target-${system}".config;
+                  in
+                  [
+                    target.programs.scootgreet.package
+                    target.programs.scoot.desktop.idle.lock.package
+                  ];
               };
             };
           # Reference target machine (stub hardware): its closure ships

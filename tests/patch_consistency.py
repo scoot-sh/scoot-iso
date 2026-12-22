@@ -33,31 +33,26 @@ ci = open(ci_path).read()
 
 NIXPKGS_REV = "78cc855faf4382e44b781c23bf9f456b924ef0e2"
 # The scoot input rides the release tag (flake.nix names the tag); the
-# lock pins the tag's commit. nixpkgs needs no re-sync: v0.8.1's own
+# lock pins the tag's commit. nixpkgs needs no re-sync: v0.9.0's own
 # flake.lock names this same nixpkgs rev.
-SCOOT_REF = "v0.8.1"
-SCOOT_REV = "eb96c1664eed5610ee6abaa9f688a6f18902d94a"
+SCOOT_REF = "v0.9.0"
+SCOOT_REV = "c75db3ba36b077ef392ea68a95fe2cdd847e109a"
 HM_REV = "f53f3267f5d009dd8f99443505e609389d7ff267"
 CACHIX_URL = "https://scoot-sh.cachix.org"
 CACHIX_KEY = "scoot-sh.cachix.org-1:QMj7CMw8uqZxrvqqm6SggdxTHz6Q4prt30ydDcXJXCo="
 LOOK = 'look = "afterglow"'
 LOOK_MARKER = "@@SCOOT_LOOK@@"
-# scoot v0.8.0's shipped looks (its looks/ directory), afterglow (its
+# scoot v0.9.0's shipped looks (its looks/ directory), afterglow (its
 # default) first. tests/render_check.py compares the generated writer's
 # table against the pinned scoot tree itself.
 SCOOT_IDS = [
     "scoot-afterglow",
-    "scoot-hearth",
     "scoot-linen",
-    "scoot-nocturne",
-    "scoot-sumi",
-    "scoot-frostline",
-    "scoot-graphite",
-    "scoot-matte-ink",
 ]
-# Retired in scoot v0.8.0 (scoot's migrateName maps each to its
-# replacement with an evaluation warning): nothing here may name one.
-RETIRED_LOOKS = ("moonrise", "ginger-night", "music-desk", "radial-burst", "vinyl-sunset")
+# Retired in scoot v0.8.0 and v0.9.0 (scoot's migrateName maps each to
+# its replacement with an evaluation warning): nothing here may name one.
+RETIRED_LOOKS = ("moonrise", "ginger-night", "music-desk", "radial-burst", "vinyl-sunset",
+                 "hearth", "nocturne", "sumi", "frostline", "graphite", "matte-ink")
 
 # Target flake.nix: same revs, system baked at ISO build, scoot attr.
 check(f"nixpkgs/{NIXPKGS_REV}" in flake, "target flake.nix lost the pinned nixpkgs rev")
@@ -198,7 +193,7 @@ check("partitions are already formatted" in patch, "patch refusal must say what 
 check("welcome_required" in patch and "no longer requires internet" in patch, "patch lost the welcome.conf internet-requirement assertion")
 for _name, _text in (("patch", patch), ("qemu-test", qemu)):
     check("hardware matching the ISO" not in _text, f"{_name} still offers the unreachable 'hardware matching the ISO' remedy")
-# The scoot branch writes its own greeter files (ReGreet, never
+# The scoot branch writes its own greeter files (scootgreet, never
 # autologin): a ticked autologin box must warn, not vanish silently.
 check('gs.value("autoLoginUser")' in patch, "patch script lost the autologin read")
 check("ignores the automatic-login choice" in patch, "patch script lost the autologin-ignored warning")
@@ -226,7 +221,7 @@ for item_id in SCOOT_IDS:
 for anchor in ("host_env_process_output", "build-dir", "packagechooser_packagechooser"):
     check(anchor in patch, f"patch script lost anchor {anchor}")
 
-# Desktop list items: exactly the eight scoot looks, afterglow first.
+# Desktop list items: exactly the two scoot looks, afterglow first.
 check("name: scoot" in item, "packagechooser item lost name: scoot")
 check(item.count("- id: scoot-") == len(SCOOT_IDS), f"packagechooser item should hold exactly the {len(SCOOT_IDS)} scoot looks")
 check(item.lstrip().startswith("- id: scoot-afterglow"), "packagechooser items should list afterglow (the default) first")
@@ -234,7 +229,7 @@ for _name, _text in (("target configuration.nix", config), ("mirror", mirror), (
                      ("patch script", patch), ("packagechooser item", item), ("qemu-test", qemu),
                      ("docker script", docker)):
     for _retired in RETIRED_LOOKS:
-        check(_retired not in _text, f"{_name} still names the retired look {_retired}")
+        check(not re.search(rf"\b{_retired}\b", _text), f"{_name} still names the retired look {_retired}")
 
 # Location page: the two choices, home default, one sentence each.
 check("default: home" in location, "location page lost its home default")
@@ -333,22 +328,14 @@ check('time.timeZone = "UTC"' in mirror, "mirror lost timeZone UTC (test renders
 check('users.users.scoot' in mirror, "mirror lost user scoot (test installs scoot)")
 check('description = "scoot"' in mirror, "mirror lost description scoot (test renders fullname scoot)")
 
-# Themed installed greeter: scoot's own greeter wiring themes ReGreet
-# from the look (the wallpaper as backdrop, the dark setting, the look's
-# regreet.css, its sans); the template and the mirror add only a GTK
-# theme on the look's polarity and the cover fit. Setting the backdrop,
-# the dark signal or the CSS here would shadow that wiring with values
-# that drift from the look (the v0.8.0 bump failed on exactly that).
+# Installed greeter: greeter.enable alone gives scootgreet wearing the
+# look (scoot's own wiring). Neither side configures ReGreet, turns a
+# screen reader on, or sets what that wiring already derives from the
+# look (which would drift from it).
 for _side, _text in (("target configuration.nix", config), ("mirror", mirror)):
-    check("services.displayManager.regreet" in _text, f"{_side} lost the ReGreet theme block")
-    check("Adwaita-dark" in _text, f"{_side} lost the dark GTK theme")
-    check("gnome-themes-extra" in _text, f"{_side} lost the theme package (must be a theme, no daemons)")
-    check(".polarity" in _text, f"{_side} lost the GTK theme's polarity read from the look manifest")
-    check('settings.background.fit = "Cover"' in _text, f"{_side} lost the cover fit")
-    for _shadow in ("programs.scoot.greeter.background", "extraCss", "application_prefer_dark_theme"):
-        check(_shadow not in _text, f"{_side} sets {_shadow}, shadowing scoot's look-driven greeter")
-check('"/looks/${look}/look.toml"' in config, "template GTK theme must read the look manifest from the scoot tree")
-check('"/looks/afterglow/look.toml"' in mirror, "mirror GTK theme must read the afterglow manifest from the scoot tree")
+    check("displayManager.regreet" not in _text, f"{_side} still configures ReGreet")
+    for _shadow in ("programs.scoot.greeter.background", "programs.scootgreet", "services.orca.enable = true;\n"):
+        check(_shadow not in _text, f"{_side} sets {_shadow.strip()}, shadowing scoot's greeter defaults")
 import os as _os
 # The repo root arrives as an explicit argv (a store path in the
 # sandbox, a checkout path locally): the other argv are all store
@@ -356,7 +343,7 @@ import os as _os
 _repo_root = repo_path
 _root_flake = open(_os.path.join(_repo_root, "flake.nix")).read()
 check(f"scoot-sh/scoot/{SCOOT_REF}" in _root_flake, "flake.nix lost the pinned scoot release tag")
-check("specialArgs" in _root_flake and "inherit scoot" in _root_flake, "flake.nix lost the mirror's scoot specialArg (greeter wallpaper)")
+check("specialArgs" in _root_flake and "inherit scoot" in _root_flake, "flake.nix lost the mirror's scoot specialArg (bar layout)")
 check("home-manager.users.nixos" in _root_flake, "flake.nix lost the live user's home-manager imports (no launcher binds on live)")
 # The installer must open from the live session: bare `sudo calamares`
 # and `pkexec calamares` abort (Qt falls back to xcb without the
@@ -446,12 +433,18 @@ check('QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"' in qemu, "qemu-test lost the 
 check('QEMU_MACHINE="${QEMU_MACHINE:-q35,accel=kvm:tcg}"' in qemu, "qemu-test lost the QEMU_MACHINE override")
 check('QEMU_MEM="${QEMU_MEM:-4G}"' in qemu, "qemu-test lost the QEMU_MEM override")
 
-# Real ReGreet login over the absolute pointer (hard, not best effort):
-# the tablet device, the Login click that reveals the password field,
-# the session proof, and the logged-in session's bar/wallpaper checks.
-check("usb-tablet" in qemu, "qemu-test lost the usb-tablet (ReGreet needs a pointer)")
+# Real scootgreet login by keyboard (hard, not best effort), with a
+# wrong password refused first so the session check is seen to say no.
+check("[^ ]*/bin/scootgreet greet " in qemu, "qemu-test lost the scootgreet screen check")
+check("WRONG-PASSWORD-OK" in qemu and "WRONG-PASSWORD-FAIL" in qemu, "qemu-test lost the wrong-password control")
+check('login_by_name "$TEST_USER" "$TEST_PASS"' in qemu, "qemu-test lost the login by typed name")
+check('login_prefilled "$TEST_PASS"' in qemu, "qemu-test lost the login on the prefilled card")
+check("CLOSURE-NO-REGREET-OK" in qemu and "CLOSURE-NO-ORCA-OK" in qemu, "qemu-test lost the installed closure checks")
+check("usb-tablet" not in qemu, "qemu-test gives the guest a pointer the keyboard login must not need")
 check("usb-kbd" in qemu, "qemu-test lost the usb-kbd (virt has no PS/2: password typing lands nowhere)")
-check("input-send-event" in qemu, "qemu-test lost the QMP absolute-click login drive")
+check("input-send-event" not in qemu, "qemu-test drives a pointer again (scootgreet logs in by keyboard)")
+check("ONLINE-NO-COMPILE-FAIL" in qemu, "qemu-test lost the check that the installer compiles nothing")
+check("targetOnlyPackages ++" in live, "the ISOs lost the installed system's login and lock screens")
 check("LOGIN-OK" in qemu, "qemu-test lost the hard login proof")
 check("LOGIN-FAIL" in qemu, "qemu-test lost the login-failure exit (login must be hard, not best effort)")
 check("--headless" not in qemu, "qemu-test still runs a headless stand-in instead of the real logged-in session")
@@ -513,11 +506,11 @@ check("DISK-UNBOOTED-OK" in qemu, "qemu-test lost the verified disk zap (firmwar
 check("UNBOOT-VERIFY-FAIL" in qemu, "qemu-test lost the zap verification (a silent no-op must fail loudly)")
 check("OVMF_VARS_4.fd" in qemu, "qemu-test lost the fresh vars file for the phase-4 ISO boot")
 check("ISO-BOOT-OK" in qemu, "qemu-test lost the ISO-boot assertion")
-# KVM can lag cage (procs up, framebuffer blank): phase 4b polls the
-# frame itself for content before clicking, and dumps diagnostics on
+# KVM can lag cage (procs up, framebuffer blank): the test polls the
+# frame itself for content before typing, and dumps diagnostics on
 # a login failure instead of exiting silent.
-check("TWEAK-DISPLAY-READY" in qemu, "qemu-test lost the greeter-display readiness poll")
-check("tweak-login-failure.ppm" in qemu, "qemu-test lost the tweak failure diagnostics")
+check("wait_greeter tweak-greeter" in qemu and 'qmp_ready "$shot"' in qemu, "qemu-test lost the greeter-display readiness poll")
+check("login_failed_dump tweak-login-failure" in qemu, "qemu-test lost the tweak failure diagnostics")
 # Installed bar content: the example layout, not the clock-only
 # default, minus the live-only Welcome button.
 check("BAR-CONTENT-OK" in qemu, "qemu-test lost the installed-bar content proof")

@@ -1,7 +1,7 @@
 # The scoot live system: a graphical NixOS installer ISO that boots
 # straight into a scoot session (full desktop profile, afterglow
 # look, scoot's default) with autologin (live media only: standard for installer ISOs;
-# the installed system never autologins, it gets ReGreet).
+# the installed system never autologins, it gets scootgreet).
 #
 # The live nixos user is managed by home-manager (see flake.nix: the
 # live system imports the home-manager module with the scoot home
@@ -23,6 +23,7 @@
   calamaresOverlay,
   targetToplevel,
   shipTargetClosure,
+  targetOnlyPackages,
   ...
 }:
 
@@ -272,7 +273,7 @@ in
 
     # Boot straight into the scoot session on live media only. This is
     # greetd's initial session (not displayManager.autoLogin), and it
-    # exists only on the ISO: the installed system gets ReGreet with no
+    # exists only on the ISO: the installed system gets scootgreet with no
     # autologin. Note default_session.command below is parse-only:
     # greetd 0.10.3 refuses to start when default_session has no command
     # (greetd/src/config/mod.rs: "default_session contains no command"),
@@ -363,7 +364,11 @@ in
     # own lock at ISO build time), so no --override-input is needed and
     # the installed flake.lock stays pristine. The default (online) ISO
     # carries none of this: a real install needs the network anyway.
-    isoImage.storeContents = lib.optionals shipTargetClosure ([ targetToplevel ] ++ targetInputSrcs);
+    # Both ISOs carry the login and lock screens of the installed
+    # system (targetOnlyPackages, flake.nix): compiling them during an
+    # install runs a 4 GB machine out of memory.
+    isoImage.storeContents =
+      targetOnlyPackages ++ lib.optionals shipTargetClosure ([ targetToplevel ] ++ targetInputSrcs);
 
     # A distinct file name, so the two variants never share an output
     # directory slot or an artifact name.

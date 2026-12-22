@@ -18,7 +18,7 @@
 # (its home-manager desktop profile) markers are the installer patch's
 # own, filled from Calamares' username/fullname when a user was created,
 # dropped with a warning when none was. The installed system never
-# autologins: the greeter below is always ReGreet.
+# autologins: the greeter below is always scootgreet.
 { config, pkgs, inputs, ... }:
 
 let
@@ -52,15 +52,6 @@ let
       );
     in
     layout // { bar = (layout.bar or { }) // { inherit font; }; };
-
-  # The installed look's manifest (looks/<look>/look.toml in the pinned
-  # scoot): the greeter's GTK theme follows its polarity below.
-  lookManifest =
-    look:
-    let
-      file = inputs.scoot.outPath + "/looks/${look}/look.toml";
-    in
-    if builtins.pathExists file then builtins.fromTOML (builtins.readFile file) else { };
 in
 
 {
@@ -138,10 +129,12 @@ in
   programs.dconf.enable = true;
 
   # The scoot desktop profile with the chosen look, the session entry and
-  # the ReGreet greeter (programs.scoot.greeter: greetd running ReGreet
-  # under cage; never autologin on an installed system). The look line
-  # below names the Desktop-page default; the installer patch substitutes
-  # the picked look there at install time and asserts the line is intact.
+  # the scootgreet login screen (programs.scoot.greeter: greetd running
+  # scootgreet under cage, wearing the look's wallpaper, colors and font;
+  # never autologin on an installed system). A screen reader on the login
+  # screen comes with `services.orca.enable = true`. The look line below
+  # names the Desktop-page default; the installer patch substitutes the
+  # picked look there at install time and asserts the line is intact.
   programs.scoot = {
     enable = true;
     desktop.enable = true;
@@ -158,27 +151,6 @@ in
     enable = true;
     settings = scootBarLayout config.programs.scoot.look;
   };
-
-
-  # The login screen wears the chosen look too. scoot's own greeter
-  # wiring themes ReGreet from the installed look (programs.scoot.greeter
-  # follows programs.scoot.look): the look's wallpaper as the backdrop,
-  # its dark/light setting, its ReGreet CSS (accent Login button) and
-  # its sans. This adds only what that wiring leaves to the system: a
-  # GTK theme matching the look's polarity (Adwaita-dark for a dark
-  # look, Adwaita for a light one) and a backdrop that covers the
-  # screen. No extra daemons: a theme package and two config keys.
-  services.displayManager.regreet =
-    let
-      dark = ((lookManifest config.programs.scoot.look).polarity or "dark") == "dark";
-    in
-    {
-      theme = {
-        package = pkgs.gnome-themes-extra;
-        name = if dark then "Adwaita-dark" else "Adwaita";
-      };
-      settings.background.fit = "Cover";
-    };
 
   # nh, the rebuild helper: NH_FLAKE points at this very flake, so
   # `nh os switch` rebuilds it. @@SCOOT_NH_FLAKE@@ is the flake's home:

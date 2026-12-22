@@ -30,11 +30,6 @@ let
     in
     layout // { bar = (layout.bar or { }) // { inherit font; }; };
 
-  # The afterglow manifest (looks/afterglow/look.toml in the pinned
-  # scoot): the greeter's GTK theme follows its polarity.
-  afterglowManifest = builtins.fromTOML (
-    builtins.readFile (scoot.outPath + "/looks/afterglow/look.toml")
-  );
 in
 
 {
@@ -117,22 +112,6 @@ in
     enable = true;
     settings = afterglowBar;
   };
-
-  # The greeter: scoot's own wiring themes ReGreet from the look
-  # (backdrop, dark setting, CSS, sans); the GTK theme and the cover
-  # fit are the template's additions, mirrored here (same values, so
-  # the drvPath gate holds).
-  services.displayManager.regreet =
-    let
-      dark = (afterglowManifest.polarity or "dark") == "dark";
-    in
-    {
-      theme = {
-        package = pkgs.gnome-themes-extra;
-        name = if dark then "Adwaita-dark" else "Adwaita";
-      };
-      settings.background.fit = "Cover";
-    };
 
   home-manager.users.scoot.programs.scoot = {
     enable = true;

@@ -91,12 +91,12 @@ CASES = [
     # (desktop id, location id, variables, expected layout, expected look, expected nh.flake, user stanza?)
     ("scoot-afterglow", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
      "home", "afterglow", "/home/u/nixos-config", True),
-    ("scoot-matte-ink", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
-     "home", "matte-ink", "/home/u/nixos-config", True),
+    ("scoot-linen", "home", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
+     "home", "linen", "/home/u/nixos-config", True),
     ("scoot-linen", "system", {"hostname": "t", "username": "u", "fullname": "U T", "timezone": "Etc/UTC", "LANG": "en_US.UTF-8", "nixosversion": "25.11"},
      "system", "linen", "/etc/nixos", True),
-    ("scoot-hearth", "system", {"hostname": "nixos", "nixosversion": "25.11"},
-     "system", "hearth", "/etc/nixos", False),
+    ("scoot-linen", "system", {"hostname": "nixos", "nixosversion": "25.11"},
+     "system", "linen", "/etc/nixos", False),
     # Fallbacks: home without a user, and an unknown location, both land system-wide.
     ("scoot-afterglow", "home", {"hostname": "nixos", "nixosversion": "25.11"},
      "system", "afterglow", "/etc/nixos", False),
@@ -146,11 +146,11 @@ for choice, loc, variables, layout, look, nh_flake, want_user in CASES:
           f"{tag}: user stanza wrong")
     check(open(os.path.join(flakedir, "flake.lock")).read() == open(os.path.join(target_dir, "flake.lock")).read(),
           f"{tag}: flake.lock bytes differ from the shipped lock")
-    # Themed greeter template: every render carries the GTK theme
-    # switch on the look's polarity (scoot's own greeter wiring does
-    # the rest; values are asserted by evaluation below).
-    check("services.displayManager.regreet" in config, f"{tag}: ReGreet theme block missing")
-    check("Adwaita-dark" in config and "lookManifest" in config, f"{tag}: polarity GTK theme missing")
+    # The greeter is scoot's own wiring (greeter.enable): no ReGreet
+    # setting survives in a rendered config (the evaluated values are
+    # asserted below).
+    check("greeter.enable = true" in config, f"{tag}: greeter.enable missing")
+    check("regreet" not in config.lower(), f"{tag}: the rendered config still names ReGreet")
     if layout == "home":
         check(os.path.islink(root + "/etc/nixos"), f"{tag}: /etc/nixos is not a symlink")
         if CAN_CHOWN:
@@ -247,54 +247,53 @@ def _eval(expr):
 
 
 # --- greeter looks check: every look evaluates to its theme --------
-# Re-exec the writer once per look and read back the evaluated greeter
-# values (backdrop, GTK theme, dark signal, background fit, CSS) beside
-# the same look's manifest and ReGreet sheet from the pinned scoot, with
-# one nix eval each: the installed login screen must wear every look.
+# Re-exec the writer once per look and read back the evaluated
+# scootgreet settings (rendered look, font, backdrop) beside the same
+# look's manifest from the pinned scoot, with one nix eval each: the
+# installed login screen must wear every look.
 for _look in sorted(SHIPPED):
     _root, _flakedir = _render_look(_look, "greeter")
     _expr = (
         'let f = builtins.getFlake "path:' + _flakedir + '"; '
         's = f.inputs.scoot.outPath; '
         'c = f.nixosConfigurations.scoot.config; '
-        'r = c.services.displayManager.regreet; '
-        'm = builtins.fromTOML (builtins.readFile (s + "/looks/' + _look + '/look.toml")); '
-        'css = r.extraCss; '
-        'cssText = if builtins.isPath css || builtins.substring 0 11 (toString css) == "/nix/store/" '
-        'then builtins.readFile css else css; in { '
+        'g = c.programs.scootgreet; '
+        'm = builtins.fromTOML (builtins.readFile (s + "/looks/' + _look + '/look.toml")); in { '
         'look = c.programs.scoot.look; '
         'greeterLook = c.programs.scoot.greeter.look; '
-        'bg = if c.programs.scoot.greeter.background == null then null else toString c.programs.scoot.greeter.background; '
-        'bgPath = r.settings.background.path or null; '
-        'theme = r.theme.name; '
-        'dark = r.settings.GTK.application_prefer_dark_theme; '
-        'fit = r.settings.background.fit; '
-        'css = cssText; '
-        'wantCss = builtins.readFile (s + "/docs/examples/' + _look + '/regreet.css"); '
-        'polarity = m.polarity; accent = m.palette.accent; '
+        'enable = g.enable; '
+        'command = toString c.services.greetd.settings.default_session.command; '
+        'regreet = c.services.displayManager.regreet.enable or false; '
+        'screenReader = g.screenReader.enable; '
+        'fragment = if g.look == null then null else toString g.look; '
+        'family = g.font.family; '
+        'sans = m.fonts.sans or null; '
+        'bg = if g.settings ? wallpaper then toString g.settings.wallpaper.image else null; '
         'image = m.wallpaper.image or null; }'
     )
     _got, _stderr = _eval(_expr)
-    _dark = _got["polarity"] == "dark"
-    _theme = "Adwaita-dark" if _dark else "Adwaita"
     check("retired" not in _stderr, f"greeter/{_look}: evaluation warns about a retired look: {_stderr.strip()[-300:]}")
     check(_got["look"] == _look and _got["greeterLook"] == _look,
           f"greeter/{_look}: look {_got['look']} / greeter look {_got['greeterLook']} != {_look}")
+    check(_got["enable"] is True, f"greeter/{_look}: programs.scootgreet is not enabled")
+    check(_got["command"].endswith("scootgreet-greeter"),
+          f"greeter/{_look}: greetd runs {_got['command']}, not scootgreet-greeter")
+    check(_got["regreet"] is False, f"greeter/{_look}: ReGreet is enabled")
+    check(_got["screenReader"] is False, f"greeter/{_look}: a screen reader is on by default")
+    _fragment = _got["fragment"] or ""
+    check(_fragment.endswith("/greet.toml") and f"scoot-look-{_look}-" in _fragment,
+          f"greeter/{_look}: login screen look {_fragment!r} is not the {_look} greet.toml")
+    check(_got["sans"] is not None and _got["family"] == _got["sans"],
+          f"greeter/{_look}: font {_got['family']!r} is not the look's sans {_got['sans']!r}")
     if _got["image"] is None:
-        check(_got["bg"] is None, f"greeter/{_look}: background should be null (the look ships no wallpaper), got {_got['bg']}")
+        check(_got["bg"] is None, f"greeter/{_look}: backdrop should be unset (the look ships no wallpaper), got {_got['bg']}")
     else:
-        # scoot converts the look's WebP wallpaper to a PNG ReGreet can
-        # decode (scoot-greeter-<look>.png), and ReGreet reads that path.
-        check(_got["bg"] is not None and _got["bg"].endswith(f"scoot-greeter-{_look}.png"),
-              f"greeter/{_look}: background {_got['bg']} is not the {_look} wallpaper (scoot-greeter-{_look}.png)")
-        check(_got["bgPath"] == _got["bg"], f"greeter/{_look}: ReGreet background.path {_got['bgPath']} != {_got['bg']}")
-    check(_got["theme"] == _theme, f"greeter/{_look}: theme {_got['theme']} != {_theme}")
-    check(_got["dark"] is _dark, f"greeter/{_look}: dark signal {_got['dark']} != {_dark} ({_got['polarity']} look)")
-    check(_got["fit"] == "Cover", f"greeter/{_look}: background fit {_got['fit']} != Cover")
-    check(_got["css"] == _got["wantCss"], f"greeter/{_look}: extraCss is not the look's own regreet.css")
-    check(_got["accent"].lower() in _got["css"].lower(), f"greeter/{_look}: accent {_got['accent']} missing from extraCss")
+        # scootgreet decodes PNG and JPEG only: scoot converts the
+        # look's WebP wallpaper (scootgreet-backdrop-<look>.png).
+        check(_got["bg"] is not None and _got["bg"].endswith(f"scootgreet-backdrop-{_look}.png"),
+              f"greeter/{_look}: backdrop {_got['bg']} is not the {_look} wallpaper (scootgreet-backdrop-{_look}.png)")
     if not [f for f in failures if f.startswith(f"greeter/{_look}")]:
-        print(f"greeter OK: {_look} (bg={_got['bg']}, theme={_theme}, accent={_got['accent']})")
+        print(f"greeter OK: {_look} (font={_got['family']}, bg={_got['bg']})")
     shutil.rmtree(_root, ignore_errors=True)
 
 if failures:
@@ -346,7 +345,7 @@ if failures:
 print("bar-check OK")
 
 # --- autologin warning: a ticked box must warn, not vanish --------
-# The scoot branch writes its own greeter files (ReGreet, never
+# The scoot branch writes its own greeter files (scootgreet, never
 # autologin), so the stock autologin snippet never lands. Run the
 # writer with autoLoginUser set and assert the warning names it.
 class _AutoGS(FakeGS):
