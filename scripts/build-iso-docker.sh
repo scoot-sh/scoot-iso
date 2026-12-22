@@ -39,7 +39,7 @@
 #               (fast plumbing validation for CI and first-time setup)
 #
 # The live session wears the afterglow look (scoot's default) and the
-# installer offers all eight shipped looks on its Desktop page, so looks need no build
+# installer offers both shipped looks on its Desktop page, so looks need no build
 # knob; likewise the flake location (home vs /etc/nixos) is an
 # installer choice. Disk/time: about 20 GB free and ~30 min on a warm
 # cache for the online ISO (the script prints elapsed time and the

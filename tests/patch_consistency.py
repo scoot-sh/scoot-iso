@@ -221,7 +221,7 @@ for item_id in SCOOT_IDS:
 for anchor in ("host_env_process_output", "build-dir", "packagechooser_packagechooser"):
     check(anchor in patch, f"patch script lost anchor {anchor}")
 
-# Desktop list items: exactly the eight scoot looks, afterglow first.
+# Desktop list items: exactly the two scoot looks, afterglow first.
 check("name: scoot" in item, "packagechooser item lost name: scoot")
 check(item.count("- id: scoot-") == len(SCOOT_IDS), f"packagechooser item should hold exactly the {len(SCOOT_IDS)} scoot looks")
 check(item.lstrip().startswith("- id: scoot-afterglow"), "packagechooser items should list afterglow (the default) first")

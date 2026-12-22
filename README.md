@@ -118,8 +118,8 @@ Boot the stick in UEFI mode.
 
 - A scoot session straight after boot (no login prompt): full desktop
   profile (`programs.scoot.desktop.enable = true`) with the
-  **afterglow** look (scoot's default: a lavender-coral-amber gradient
-  wallpaper, dark cards, a coral accent), the scootbar status bar (the
+  **afterglow** look (scoot's default: ESO's artist's impression of
+  Proxima b as the wallpaper, dark cards, a gold accent), the scootbar status bar (the
   look's example layout, themed by the look, plus live-only Welcome,
   terminal, browser and power buttons), and Firefox.
 - A welcome window on first login: what scoot is, the essential keys,
@@ -298,6 +298,10 @@ A system installed by an earlier scoot-iso has a
 binding in its `configuration.nix`. From scoot v0.9.0 they do nothing:
 delete both.
 
+Upgrading an installed v0.8.x system to v0.9.0 compiles scootgreet,
+scootlock, scootlaunch, scootnotify and scoot-look on that machine until
+scoot's cache carries them.
+
 ## Upgrading a system installed before v0.8.0
 
 **Who this affects:** systems installed by a scoot-iso built on scoot
@@ -334,7 +338,8 @@ which would leave the login screen without the look's wallpaper. In `configurati
 The looks' wallpapers (`looks/*/wallpaper*.webp` in the pinned scoot)
 are third-party images, cropped and mirrored by scoot: afterglow's is
 ESO/M. Kornmesser, "Artist's impression of the planet orbiting Proxima
-Centauri", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+Centauri" ([source](https://www.eso.org/public/images/eso1629a/)),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 linen's is "Purple sky" by Rodion Kutsaiev, CC0. See scoot's `NOTICE`
 and each look's `credits.json`.
 

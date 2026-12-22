@@ -239,7 +239,7 @@ def main() -> None:
     if '"type": "path"' in lock_text or "@@" in lock_text:
         raise SystemExit("target flake.lock must not contain path: overrides or placeholders")
 
-    # 1. The desktop list: the eight scoot looks first, afterglow default
+    # 1. The desktop list: the two scoot looks first, afterglow default
     # selected. One entry per look (packagechooser is single-select, so
     # the look rides the desktop id: scoot-<look>).
     chooser = replace_once(chooser, "default: gnome", f"default: {SCOOT_DEFAULT}", "chooser default")
