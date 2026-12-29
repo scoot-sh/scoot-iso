@@ -28,8 +28,8 @@
 }:
 
 let
-  system = pkgs.stdenv.hostPlatform.system;
-  scootPkgs = scoot.packages.${system};
+  # What the module picks: the same scoot as on the installed system.
+  scootPkg = config.programs.scoot.package;
 
   # First-login welcome: opens once per live boot, always reachable
   # later via the launcher entry and the bar's Welcome button. HOME/USER
@@ -202,7 +202,6 @@ in
     # instead of tofu).
     programs.scoot = {
       enable = true;
-      package = scootPkgs.scoot;
       desktop.enable = true;
       look = "afterglow";
       session.enable = true;
@@ -285,11 +284,11 @@ in
     services.greetd = {
       enable = true;
       settings.default_session = {
-        command = "${pkgs.greetd}/bin/agreety --cmd ${scootPkgs.scoot}/bin/scoot-session";
+        command = "${pkgs.greetd}/bin/agreety --cmd ${scootPkg}/bin/scoot-session";
       };
       settings.initial_session = {
         user = "nixos";
-        command = "${pkgs.coreutils}/bin/env HOME=/home/nixos USER=nixos LOGNAME=nixos ${scootPkgs.scoot}/bin/scoot-session";
+        command = "${pkgs.coreutils}/bin/env HOME=/home/nixos USER=nixos LOGNAME=nixos ${scootPkg}/bin/scoot-session";
       };
     };
 
