@@ -17,6 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v18
+        # scoot's own cache, as an installed system uses it: scoot is not
+        # compiled here, and a release that the cache lacks shows at once.
+        with: &nix-with-scoots-cache
+          extra-conf: |
+            extra-substituters = https://scoot-sh.cachix.org
+            extra-trusted-public-keys = scoot-sh.cachix.org-1:QMj7CMw8uqZxrvqqm6SggdxTHz6Q4prt30ydDcXJXCo=
       - name: flake check (patch-consistency + module eval)
         run: nix flake check --print-build-logs
       - name: render check (patch applies to the pinned sources)
@@ -40,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v18
+        with: *nix-with-scoots-cache
       - name: build ISO (x86_64-linux, online)
         run: nix build .#packages.x86_64-linux.iso --print-build-logs -o result-iso
       - name: report the size
@@ -65,6 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v18
+        with: *nix-with-scoots-cache
       - name: free runner disk (the install writes the whole target closure)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -142,6 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v18
+        with: *nix-with-scoots-cache
       - name: free runner disk (the install writes the whole target closure)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -206,6 +215,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v18
+        with: *nix-with-scoots-cache
       - name: free runner disk (the install writes the whole target closure)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL

@@ -899,7 +899,7 @@ wait_greeter greeter
 guest_exec '
 closure=$(nix-store -qR /run/current-system) || exit 1
 fail=0
-echo "$closure" | grep -qE -- "-scootgreet-[0-9]" && echo CLOSURE-SCOOTGREET-OK || { echo CLOSURE-SCOOTGREET-FAIL; fail=1; }
+echo "$closure" | grep -qE -- "-scootgreet(-[0-9]|$)" && echo CLOSURE-SCOOTGREET-OK || { echo CLOSURE-SCOOTGREET-FAIL; fail=1; }
 if echo "$closure" | grep -i regreet; then echo CLOSURE-NO-REGREET-FAIL; fail=1; else echo CLOSURE-NO-REGREET-OK; fi
 if echo "$closure" | grep -E -- "-orca-[0-9]"; then echo CLOSURE-NO-ORCA-FAIL; fail=1; else echo CLOSURE-NO-ORCA-OK; fi
 nix --extra-experimental-features nix-command path-info -S /run/current-system | awk "{ printf \"INSTALLED-CLOSURE-BYTES: %s\\n\", \$2 }"
@@ -1029,9 +1029,9 @@ pgrep -a -u 1000 -x scootbar || true
 bars=$(pgrep -c -u 1000 -x scootbar || true)
 [ "$bars" = 1 ] && echo BAR-PROC-OK || { echo "BAR-PROC-FAIL: $bars scootbar daemons (want exactly 1)"; fail=1; }
 su -s /bin/sh '$TEST_USER' -c "XDG_RUNTIME_DIR=/run/user/1000 systemctl --user is-active scootbar" && echo BAR-UNIT-OK || { echo BAR-UNIT-FAIL; fail=1; }
-# Full-command match (the daemon comm is the .scootbg-wrapped binary,
-# not "scootbg"): the bracket dodges pgrep matching our own sh -c line.
-pgrep -u 1000 -f "[s]cootbg-wrapped" && echo BG-PROC-OK || { echo BG-PROC-FAIL; fail=1; }
+# By the program each process runs: scoot starts scootbg again through
+# /proc/self/exe, so neither its name nor its command line says scootbg.
+readlink /proc/[0-9]*/exe | grep -E "/bin/[.]?scootbg(-wrapped)?$" && echo BG-PROC-OK || { echo BG-PROC-FAIL; fail=1; }
 echo "--- the compositor own screenshot path ---"
 su -s /bin/sh '$TEST_USER' -c "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR SCOOT_SOCKET=$SCOOT_SOCKET timeout 120 scoot msg screenshot --out /tmp/installed-scoot.png" && echo SCREENSHOT-OK || { echo SCREENSHOT-FAIL; fail=1; }
 [ "$fail" = 0 ] && echo MSG-OK

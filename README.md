@@ -157,8 +157,8 @@ installs like any other NixOS. The ISO's store still helps:
 `nixos-install` also substitutes from the live system's store, so every
 path the live system shares with your installed system is copied locally
 instead of downloaded, and the rest comes over the network. Both ISOs
-carry the installed system's login and lock screens, which no cache
-holds, so the installer does not compile them. (The offline
+carry the installed system's login and lock screens, so the installer
+does not have to fetch or compile them. (The offline
 ISO also holds the reference system's paths, which helps only an install
 that matches it.)
 
@@ -298,9 +298,10 @@ A system installed by an earlier scoot-iso has a
 binding in its `configuration.nix`. From scoot v0.9.0 they do nothing:
 delete both.
 
-Upgrading an installed v0.8.x system to v0.9.0 compiles scootgreet,
-scootlock, scootlaunch, scootnotify and scoot-look on that machine until
-scoot's cache carries them.
+From scoot v0.10.0 the desktop's programs are the ones rewritten in
+Blood. An installed system gets them by pointing the scoot input of its
+`flake.nix` at v0.10.0: its `configuration.nix` needs no change, and scoot's cache holds them, so
+nothing of scoot's is compiled.
 
 ## Upgrading a system installed before v0.8.0
 

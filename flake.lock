@@ -1,5 +1,27 @@
 {
   "nodes": {
+    "bloodtest": {
+      "inputs": {
+        "nixpkgs": [
+          "scoot",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798294434,
+        "narHash": "sha256-aphgmkszMYUbmclyVl5L+ZkET2O5BCmZWCfbbv0mEp4=",
+        "owner": "steveyackey",
+        "repo": "bloodtest",
+        "rev": "031963bff286741d717215f1dba83b43e739757d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "steveyackey",
+        "repo": "bloodtest",
+        "rev": "031963bff286741d717215f1dba83b43e739757d",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1787326676,
@@ -78,20 +100,21 @@
     },
     "scoot": {
       "inputs": {
+        "bloodtest": "bloodtest",
         "crane": "crane",
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1797893458,
-        "narHash": "sha256-fK7fYno6Ur0mhtTk2p3gfdKAJA3XAv14EXYdppIj56k=",
+        "lastModified": 1798511382,
+        "narHash": "sha256-wlfSQ5Mm0dEQJoFGJB8nR44pVpIKnbU5ruxzVa0ouVc=",
         "owner": "scoot-sh",
         "repo": "scoot",
-        "rev": "c75db3ba36b077ef392ea68a95fe2cdd847e109a",
+        "rev": "a221f55e06af8143f31f4925fb4e1af9235b36dc",
         "type": "github"
       },
       "original": {
         "owner": "scoot-sh",
-        "ref": "v0.9.0",
+        "ref": "v0.10.0",
         "repo": "scoot",
         "type": "github"
       }
