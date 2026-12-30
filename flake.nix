@@ -8,7 +8,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/78cc855faf4382e44b781c23bf9f456b924ef0e2";
     # A scoot release tag. From v0.10.0 scoot's modules install the
     # programs written in Blood, here and on the installed system.
-    scoot.url = "github:scoot-sh/scoot/v0.10.0";
+    scoot.url = "github:scoot-sh/scoot/v0.11.0";
     # Pinned to home-manager master at f53f3267 (2026-10-05), for the
     # installed user's desktop-profile half.
     home-manager.url = "github:nix-community/home-manager/f53f3267f5d009dd8f99443505e609389d7ff267";
