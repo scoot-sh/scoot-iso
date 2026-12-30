@@ -22,22 +22,6 @@
         "type": "github"
       }
     },
-    "crane": {
-      "locked": {
-        "lastModified": 1787326676,
-        "narHash": "sha256-lWhBbBvC05/xwivKBBiM2YNizpmgqCgyOIzomvRuwxs=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "32daa78aa882b7a43c508d1d5a5ad18a7968d731",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "32daa78aa882b7a43c508d1d5a5ad18a7968d731",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -101,20 +85,19 @@
     "scoot": {
       "inputs": {
         "bloodtest": "bloodtest",
-        "crane": "crane",
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1798511382,
-        "narHash": "sha256-wlfSQ5Mm0dEQJoFGJB8nR44pVpIKnbU5ruxzVa0ouVc=",
+        "lastModified": 1798637438,
+        "narHash": "sha256-3u3Q4xHtA0sPsugHA0zcgtVcn/ZdAdhlCAfE6sMl0+A=",
         "owner": "scoot-sh",
         "repo": "scoot",
-        "rev": "a221f55e06af8143f31f4925fb4e1af9235b36dc",
+        "rev": "a9ccd127651330707bb892f8bc18b3fae203f19e",
         "type": "github"
       },
       "original": {
         "owner": "scoot-sh",
-        "ref": "v0.10.0",
+        "ref": "v0.11.0",
         "repo": "scoot",
         "type": "github"
       }

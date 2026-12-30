@@ -33,10 +33,10 @@ ci = open(ci_path).read()
 
 NIXPKGS_REV = "78cc855faf4382e44b781c23bf9f456b924ef0e2"
 # The scoot input rides the release tag (flake.nix names the tag); the
-# lock pins the tag's commit. nixpkgs needs no re-sync: v0.10.0's own
+# lock pins the tag's commit. nixpkgs needs no re-sync: v0.11.0's own
 # flake.lock names this same nixpkgs rev.
-SCOOT_REF = "v0.10.0"
-SCOOT_REV = "a221f55e06af8143f31f4925fb4e1af9235b36dc"
+SCOOT_REF = "v0.11.0"
+SCOOT_REV = "a9ccd127651330707bb892f8bc18b3fae203f19e"
 HM_REV = "f53f3267f5d009dd8f99443505e609389d7ff267"
 CACHIX_URL = "https://scoot-sh.cachix.org"
 CACHIX_KEY = "scoot-sh.cachix.org-1:QMj7CMw8uqZxrvqqm6SggdxTHz6Q4prt30ydDcXJXCo="
